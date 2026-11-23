@@ -23,8 +23,8 @@ services:
     runtime: node
     plan: free
     buildCommand: corepack enable && pnpm install --frozen-lockfile && pnpm --filter @examvault/audit-canonical run build && pnpm --filter @examvault/shared run build && pnpm --filter @examvault/api run db:generate && pnpm --filter @examvault/api run build
-    preDeployCommand: pnpm --filter @examvault/api run db:migrate && pnpm --filter @examvault/api run db:seed
-    startCommand: node apps/api/dist/main.js
+    # On Free tier, preDeployCommand is unsupported. Migrations run in startCommand:
+    startCommand: pnpm --filter @examvault/api run db:migrate && pnpm --filter @examvault/api run db:seed && node apps/api/dist/main.js
     envVars:
       - key: NODE_ENV
         value: production
@@ -33,10 +33,7 @@ services:
           name: examvault-db
           property: connectionString
       - key: ORIGINALITY_SERVICE_URL
-        fromService:
-          type: web
-          name: examvault-originality
-          property: host
+        value: http://examvault-originality:10000
       - key: ORIGINALITY_SERVICE_TOKEN
         fromService:
           type: web
@@ -47,10 +44,7 @@ services:
       - key: SESSION_SECRET
         generateValue: true
       - key: CORS_ORIGIN
-        fromService:
-          type: web
-          name: examvault-web
-          property: url
+        value: "*"
 
   # 3. Web UI Frontend (React + Vite)
   - type: web
@@ -64,8 +58,6 @@ services:
         source: /*
         destination: /index.html
     envVars:
+      # Render prompts for this during Blueprint apply
       - key: VITE_API_URL
-        fromService:
-          type: web
-          name: examvault-api
-          property: url
+        sync: false
