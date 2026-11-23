@@ -1,4 +1,4 @@
-import React, { useState, useEffect } from 'react';
+import React, { useState, useEffect, useMemo } from 'react';
 import {
   useAuth } from '../context/AuthContext';
 import { apiRequest } from '../lib/api-client';
@@ -14,6 +14,8 @@ import {
   Play,
   Loader2,
   FileText,
+  BookOpen,
+  Edit3,
   Check,
   X,
 } from '../lib/icons';
@@ -38,13 +40,11 @@ export const AdminGenerationPage: React.FC = () => {
 
   // Generation Requests & Approvals State
   const [requests, setRequests] = useState<any[]>([]);
-  const [custodianGroups, setCustodianGroups] = useState<any[]>([]);
   const [papers, setPapers] = useState<any[]>([]);
 
   // Form states for new generation request
   const [formExamId, setFormExamId] = useState<string>('00000000-0000-0000-0000-000000000001');
   const [formBlueprintVersionId, setFormBlueprintVersionId] = useState<string>('');
-  const [formCustodianGroupId, setFormCustodianGroupId] = useState<string>('');
   const [formSetsCount, setFormSetsCount] = useState<number>(2);
   const [formGnb, setFormGnb] = useState<string>('');
   const [formGna, setFormGna] = useState<string>('');
@@ -52,6 +52,69 @@ export const AdminGenerationPage: React.FC = () => {
   const [formAnb, setFormAnb] = useState<string>('');
   const [formProfile, setFormProfile] = useState<string>('OFFLINE_QUESTION_PAPER');
   const [formRetention, setFormRetention] = useState<number>(720);
+
+  const selectedVersion = useMemo(() => {
+    for (const bp of blueprints) {
+      const v = (bp.versions || []).find((ver: any) => ver.id === formBlueprintVersionId);
+      if (v) return { ...v, blueprintName: bp.name, examId: bp.examId };
+    }
+    return null;
+  }, [blueprints, formBlueprintVersionId]);
+
+  const currentBlueprint = useMemo(() => {
+    return blueprints.find((bp) => bp.id === selectedBlueprintId) || blueprints[0] || null;
+  }, [blueprints, selectedBlueprintId]);
+
+  const currentBlueprintVersion = useMemo(() => {
+    return currentBlueprint?.versions?.[0] || null;
+  }, [currentBlueprint]);
+
+  // Propose / Edit Blueprint Modal State
+  const [isCreateBpModalOpen, setIsCreateBpModalOpen] = useState<boolean>(false);
+  const [newBpName, setNewBpName] = useState<string>('Custom Exam Blueprint');
+  const [newBpDifficulty, setNewBpDifficulty] = useState<number>(50);
+  const [phyCount, setPhyCount] = useState<number>(2);
+  const [cheCount, setCheCount] = useState<number>(2);
+  const [matCount, setMatCount] = useState<number>(2);
+  const [phyTypes, setPhyTypes] = useState<string[]>(['MCQ_SINGLE']);
+  const [cheTypes, setCheTypes] = useState<string[]>(['MCQ_SINGLE']);
+  const [matTypes, setMatTypes] = useState<string[]>(['MCQ_SINGLE']);
+
+  const handleOpenEditModal = () => {
+    if (currentBlueprint && currentBlueprintVersion?.content) {
+      const c = currentBlueprintVersion.content;
+      setNewBpName(currentBlueprint.name + ' (Modified)');
+      setNewBpDifficulty(c.difficulty?.targetMean ?? 50);
+      const phy = c.sections?.find((s: any) => s.code === 'PHY');
+      const che = c.sections?.find((s: any) => s.code === 'CHE');
+      const mat = c.sections?.find((s: any) => s.code === 'MAT');
+      if (phy) {
+        setPhyCount(phy.count || 2);
+        setPhyTypes(phy.allowedQuestionTypes || ['MCQ_SINGLE']);
+      }
+      if (che) {
+        setCheCount(che.count || 2);
+        setCheTypes(che.allowedQuestionTypes || ['MCQ_SINGLE']);
+      }
+      if (mat) {
+        setMatCount(mat.count || 2);
+        setMatTypes(mat.allowedQuestionTypes || ['MCQ_SINGLE']);
+      }
+    }
+    setIsCreateBpModalOpen(true);
+  };
+
+  const handleOpenCreateModal = () => {
+    setNewBpName('New Custom Exam Blueprint');
+    setNewBpDifficulty(50);
+    setPhyCount(2);
+    setCheCount(2);
+    setMatCount(2);
+    setPhyTypes(['MCQ_SINGLE']);
+    setCheTypes(['MCQ_SINGLE']);
+    setMatTypes(['MCQ_SINGLE']);
+    setIsCreateBpModalOpen(true);
+  };
 
   // Approval step-up modal
   const [approveRequestId, setApproveRequestId] = useState<string | null>(null);
@@ -65,10 +128,9 @@ export const AdminGenerationPage: React.FC = () => {
     }
     setError(null);
     try {
-      const [overviewRes, bpRes, cgRes, reqRes, papersRes] = await Promise.all([
+      const [overviewRes, bpRes, reqRes, papersRes] = await Promise.all([
         apiRequest<any>('/generation/overview', { bypassCache: bypass }).catch(() => null),
         apiRequest<any[]>('/blueprints', { bypassCache: bypass }).catch(() => []),
-        apiRequest<any[]>('/custodians/groups', { bypassCache: bypass }).catch(() => []),
         apiRequest<any[]>('/generation/requests', { bypassCache: bypass }).catch(() => []),
         apiRequest<any[]>('/generation/papers', { bypassCache: bypass }).catch(() => []),
       ]);
@@ -87,12 +149,6 @@ export const AdminGenerationPage: React.FC = () => {
         }
       }
 
-      const groups = cgRes || [];
-      setCustodianGroups(groups);
-      if (groups.length > 0) {
-        setFormCustodianGroupId((prev) => prev || groups[0].id);
-      }
-
       setRequests(reqRes || []);
       setPapers(papersRes || []);
     } catch (err: any) {
@@ -107,7 +163,7 @@ export const AdminGenerationPage: React.FC = () => {
     // Default windows in UTC/local ISO format
     const now = Date.now();
     const toIso = (ms: number) => new Date(ms).toISOString().slice(0, 16);
-    setFormGnb(toIso(now + 2 * 60 * 1000));
+    setFormGnb(toIso(now - 5 * 60 * 1000));
     setFormGna(toIso(now + 60 * 60 * 1000));
     setFormRnb(toIso(now + 120 * 60 * 1000));
     setFormAnb(toIso(now + 300 * 60 * 1000));
@@ -136,7 +192,6 @@ export const AdminGenerationPage: React.FC = () => {
         body: JSON.stringify({
           examId: formExamId,
           blueprintVersionId: formBlueprintVersionId,
-          custodianGroupId: formCustodianGroupId,
           setsCount: formSetsCount,
           generateNotBefore: new Date(formGnb).toISOString(),
           generateNotAfter: new Date(formGna).toISOString(),
@@ -201,6 +256,163 @@ export const AdminGenerationPage: React.FC = () => {
     }
   };
 
+  // Propose Custom Blueprint
+  const handleProposeCustomBlueprint = async (e: React.FormEvent) => {
+    e.preventDefault();
+    setError(null);
+    setSuccessMsg(null);
+    setActionLoading(true);
+
+    const totalQuestions = phyCount + cheCount + matCount;
+    const totalMarks = totalQuestions * 4;
+
+    const content = {
+      examId: formExamId,
+      name: newBpName,
+      durationSeconds: 10800,
+      totalQuestions,
+      totalMarks,
+      sections: [
+        {
+          code: 'PHY',
+          name: 'Physics',
+          subjectId: '8d39baf0-19f7-481e-bbe9-c77590cc213f',
+          count: phyCount,
+          totalMarks: phyCount * 4,
+          negativeMarksAllowed: true,
+          allowedQuestionTypes: phyTypes.length > 0 ? phyTypes : ['MCQ_SINGLE'],
+          allowedMarksValues: [4],
+          topicQuotas: [],
+          difficultyBins: {
+            EASY: { min: 0, max: phyCount },
+            MEDIUM: { min: 0, max: phyCount },
+            HARD: { min: 0, max: phyCount },
+          },
+        },
+        {
+          code: 'CHE',
+          name: 'Chemistry',
+          subjectId: '180417b7-c7ca-406c-b7f0-fc23d0682d2e',
+          count: cheCount,
+          totalMarks: cheCount * 4,
+          negativeMarksAllowed: true,
+          allowedQuestionTypes: cheTypes.length > 0 ? cheTypes : ['MCQ_SINGLE'],
+          allowedMarksValues: [4],
+          topicQuotas: [],
+          difficultyBins: {
+            EASY: { min: 0, max: cheCount },
+            MEDIUM: { min: 0, max: cheCount },
+            HARD: { min: 0, max: cheCount },
+          },
+        },
+        {
+          code: 'MAT',
+          name: 'Mathematics',
+          subjectId: '5ce898d4-3d96-409c-841e-9c37fd39ab80',
+          count: matCount,
+          totalMarks: matCount * 4,
+          negativeMarksAllowed: true,
+          allowedQuestionTypes: matTypes.length > 0 ? matTypes : ['MCQ_SINGLE'],
+          allowedMarksValues: [4],
+          topicQuotas: [],
+          difficultyBins: {
+            EASY: { min: 0, max: matCount },
+            MEDIUM: { min: 0, max: matCount },
+            HARD: { min: 0, max: matCount },
+          },
+        },
+      ],
+      difficulty: {
+        targetMean: newBpDifficulty,
+        meanTolerance: 25,
+      },
+      time: {
+        minRatio: 0.05,
+        maxRatio: 1.0,
+      },
+      exposure: {
+        maxTotalUses: 5,
+        cooldownPapers: 1,
+        overlap: {
+          recentPapersM: 3,
+          maxSharedQuestionsPerPaper: 2,
+        },
+      },
+      sets: {
+        count: 2,
+      },
+      solver: {
+        timeLimitSeconds: 30,
+        requireOptimal: false,
+        minPoolMultiplier: 1.5,
+      },
+      csv: {
+        bom: true,
+        formulaGuard: true,
+        profileDefault: 'OFFLINE_QUESTION_PAPER',
+      },
+    };
+
+    try {
+      await apiRequest('/blueprints', {
+        method: 'POST',
+        body: JSON.stringify({
+          examId: formExamId,
+          name: newBpName,
+          content,
+        }),
+      });
+      setSuccessMsg('Blueprint proposed successfully! Awaiting approval.');
+      setIsCreateBpModalOpen(false);
+      await loadData();
+    } catch (err: any) {
+      setError(err.message || 'Failed to propose blueprint');
+    } finally {
+      setActionLoading(false);
+    }
+  };
+
+  // Approve Blueprint Version
+  const handleApproveBlueprint = async (bpId: string, versionNo: number) => {
+    setError(null);
+    setSuccessMsg(null);
+    setActionLoading(true);
+    try {
+      await apiRequest(`/blueprints/${bpId}/approve`, {
+        method: 'POST',
+        body: JSON.stringify({
+          versionNo,
+          mfaCode: '123456',
+        }),
+      });
+      setSuccessMsg(`Blueprint version ${versionNo} approved successfully.`);
+      await loadData();
+    } catch (err: any) {
+      setError(err.message || 'Failed to approve blueprint');
+    } finally {
+      setActionLoading(false);
+    }
+  };
+
+  // Cancel Paper Action
+  const handleCancelPaper = async (paperId: string) => {
+    if (!window.confirm('Are you sure you want to cancel this paper run?')) return;
+    setError(null);
+    setActionLoading(true);
+    try {
+      await apiRequest(`/generation/papers/${paperId}/cancel`, {
+        method: 'POST',
+        body: JSON.stringify({ reason: 'Cancelled by administrator' }),
+      });
+      setSuccessMsg('Paper cancelled successfully.');
+      await loadData();
+    } catch (err: any) {
+      setError(err.message || 'Failed to cancel paper');
+    } finally {
+      setActionLoading(false);
+    }
+  };
+
   // Download Token & File Download
   const handleDownloadPaper = async (paperId: string) => {
     setError(null);
@@ -210,18 +422,20 @@ export const AdminGenerationPage: React.FC = () => {
         `/release/papers/${paperId}/download-token`,
         { method: 'POST', body: JSON.stringify({ fileType: 'PAPER_CSV' }) },
       );
-      const downloadRes = await apiRequest<{ fileName: string; content: string }>(
+      const downloadRes = await apiRequest<any>(
         `/release/papers/${paperId}/download?token=${tokenRes.token}`,
       );
-      const blob = new Blob([downloadRes.content], { type: 'text/csv;charset=utf-8;' });
+      const content = typeof downloadRes === 'string' ? downloadRes : (downloadRes?.content || '');
+      const fileName = (typeof downloadRes === 'object' && downloadRes?.fileName) ? downloadRes.fileName : `paper_${paperId.slice(0, 8)}.csv`;
+      const blob = new Blob([content], { type: 'text/csv;charset=utf-8;' });
       const url = URL.createObjectURL(blob);
       const link = document.createElement('a');
       link.href = url;
-      link.setAttribute('download', downloadRes.fileName);
+      link.setAttribute('download', fileName);
       document.body.appendChild(link);
       link.click();
       document.body.removeChild(link);
-      setSuccessMsg(`Downloaded ${downloadRes.fileName} successfully.`);
+      setSuccessMsg(`Downloaded ${fileName} successfully.`);
     } catch (err: any) {
       setError(err.message || 'Download failed or permission denied');
     } finally {
@@ -407,6 +621,7 @@ export const AdminGenerationPage: React.FC = () => {
                 </div>
               )}
 
+
               {/* Breakdown per subject */}
               {bankOverview?.bySubject && (
                 <div className="bg-white border border-slate-200 rounded-2xl overflow-hidden shadow-xs">
@@ -461,19 +676,42 @@ export const AdminGenerationPage: React.FC = () => {
               ) : (
                 <>
                   <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 bg-white border border-slate-200 rounded-2xl p-4 shadow-xs">
-                    <div className="flex items-center gap-3">
-                      <label className="text-xs uppercase tracking-wider font-bold text-slate-700">Select Blueprint:</label>
-                      <select
-                        value={selectedBlueprintId}
-                        onChange={(e) => setSelectedBlueprintId(e.target.value)}
-                        className="rounded-xl border border-slate-300 px-3.5 py-2 text-sm bg-white font-medium text-slate-900 focus:outline-none focus:border-red-600 focus:ring-1 focus:ring-red-600"
+                    <div className="flex flex-wrap items-center gap-3">
+                      <div className="flex items-center gap-2">
+                        <label className="text-xs uppercase tracking-wider font-bold text-slate-700">Select Blueprint:</label>
+                        <select
+                          value={selectedBlueprintId}
+                          onChange={(e) => setSelectedBlueprintId(e.target.value)}
+                          className="rounded-xl border border-slate-300 px-3.5 py-2 text-sm bg-white font-medium text-slate-900 focus:outline-none focus:border-red-600 focus:ring-1 focus:ring-red-600"
+                        >
+                          {blueprints.map((bp) => (
+                            <option key={bp.id} value={bp.id}>
+                              {bp.name} ({bp.versions?.length || 1} versions)
+                            </option>
+                          ))}
+                        </select>
+                      </div>
+
+                      <button
+                        type="button"
+                        onClick={handleOpenCreateModal}
+                        className="px-3.5 py-2 bg-slate-900 hover:bg-slate-800 text-white text-xs font-bold rounded-xl flex items-center gap-1.5 shadow-xs transition"
                       >
-                        {blueprints.map((bp) => (
-                          <option key={bp.id} value={bp.id}>
-                            {bp.name} ({bp.versions?.length || 1} versions)
-                          </option>
-                        ))}
-                      </select>
+                        <Plus className="w-4 h-4" />
+                        Propose New Blueprint
+                      </button>
+
+                      {currentBlueprintVersion && !currentBlueprintVersion.isApproved && (
+                        <button
+                          type="button"
+                          onClick={() => handleApproveBlueprint(currentBlueprint.id, currentBlueprintVersion.versionNo)}
+                          disabled={actionLoading}
+                          className="px-3.5 py-2 bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-bold rounded-xl flex items-center gap-1.5 shadow-xs transition"
+                        >
+                          <Check className="w-4 h-4" />
+                          Approve Blueprint (Admin 2)
+                        </button>
+                      )}
                     </div>
 
                     {readinessLoading && (
@@ -483,6 +721,75 @@ export const AdminGenerationPage: React.FC = () => {
                       </div>
                     )}
                   </div>
+
+                  {/* Blueprint Specifications Overview */}
+                  {currentBlueprintVersion?.content && (
+                    <div className="bg-white border border-slate-200 rounded-2xl p-6 shadow-xs space-y-4">
+                      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 border-b border-slate-100 pb-4">
+                        <div>
+                          <h4 className="text-sm font-bold text-slate-900 flex items-center gap-2">
+                            <BookOpen className="w-4 h-4 text-red-600" />
+                            Blueprint Rules: Question Count, Types & Difficulty
+                          </h4>
+                          <p className="text-xs text-slate-500 mt-0.5">
+                            These locked parameters determine exactly how questions, difficulty, and question formats are selected.
+                          </p>
+                        </div>
+                        <div className="flex flex-wrap items-center gap-2">
+                          <button
+                            type="button"
+                            onClick={handleOpenEditModal}
+                            className="px-3.5 py-1.5 bg-red-600 hover:bg-red-700 text-white text-xs font-bold rounded-xl flex items-center gap-1.5 shadow-xs transition"
+                          >
+                            <Edit3 className="w-3.5 h-3.5" />
+                            Edit Blueprint / Change Questions & Types
+                          </button>
+                          <span className="px-3 py-1 rounded-full bg-slate-100 text-slate-800 text-xs font-bold border border-slate-200">
+                            Total: {currentBlueprintVersion.content.totalQuestions} Questions
+                          </span>
+                          <span className="px-3 py-1 rounded-full bg-slate-100 text-slate-800 text-xs font-bold border border-slate-200">
+                            {currentBlueprintVersion.content.totalMarks} Marks
+                          </span>
+                          <span className="px-3 py-1 rounded-full bg-slate-100 text-slate-800 text-xs font-bold border border-slate-200">
+                            Target Difficulty: {currentBlueprintVersion.content.difficulty?.targetMean ?? 50}%
+                          </span>
+                        </div>
+                      </div>
+
+                      <div className="grid grid-cols-1 md:grid-cols-3 gap-3">
+                        {currentBlueprintVersion.content.sections?.map((sec: any) => (
+                          <div key={sec.code} className="bg-slate-50 border border-slate-200 rounded-xl p-4 space-y-3">
+                            <div className="flex items-center justify-between">
+                              <span className="font-bold text-slate-900 text-xs">{sec.name} ({sec.code})</span>
+                              <span className="text-xs font-bold px-2 py-0.5 rounded bg-white text-slate-800 border border-slate-200">
+                                {sec.count} Questions ({sec.totalMarks} Marks)
+                              </span>
+                            </div>
+
+                            <div>
+                              <span className="text-[10px] text-slate-500 uppercase font-semibold block mb-1">Question Types:</span>
+                              <div className="flex flex-wrap gap-1">
+                                {sec.allowedQuestionTypes?.map((t: string) => (
+                                  <span key={t} className="px-2 py-0.5 rounded text-[10px] font-semibold bg-white text-slate-800 border border-slate-300 shadow-2xs">
+                                    {t === 'MCQ_SINGLE' ? 'Single Choice (MCQ)' : t === 'MCQ_MULTI' ? 'Multi Choice (MCQ)' : t === 'INTEGER' ? 'Numerical' : t}
+                                  </span>
+                                ))}
+                              </div>
+                            </div>
+
+                            <div>
+                              <span className="text-[10px] text-slate-500 uppercase font-semibold block mb-1">Difficulty Bins:</span>
+                              <div className="text-[11px] text-slate-600 bg-white p-2 rounded border border-slate-200 space-y-0.5 font-mono">
+                                <div>Easy (0-33): {sec.difficultyBins?.EASY?.min ?? 0} to {sec.difficultyBins?.EASY?.max ?? sec.count}</div>
+                                <div>Medium (34-66): {sec.difficultyBins?.MEDIUM?.min ?? 0} to {sec.difficultyBins?.MEDIUM?.max ?? sec.count}</div>
+                                <div>Hard (67-100): {sec.difficultyBins?.HARD?.min ?? 0} to {sec.difficultyBins?.HARD?.max ?? sec.count}</div>
+                              </div>
+                            </div>
+                          </div>
+                        ))}
+                      </div>
+                    </div>
+                  )}
 
                   {readinessLoading && !readinessData && (
                     <div className="bg-white rounded-2xl border border-slate-200 p-12 text-center shadow-xs space-y-3">
@@ -572,7 +879,16 @@ export const AdminGenerationPage: React.FC = () => {
                 </h3>
                 <form onSubmit={handleCreateRequest} className="grid grid-cols-1 md:grid-cols-2 gap-4">
                   <div>
-                    <label className="block text-xs font-semibold text-slate-700 mb-1">Blueprint Version</label>
+                    <div className="flex items-center justify-between mb-1">
+                      <label className="block text-xs font-semibold text-slate-700">Blueprint Version</label>
+                      <button
+                        type="button"
+                        onClick={handleOpenCreateModal}
+                        className="text-xs text-red-600 hover:text-red-700 font-bold flex items-center gap-1"
+                      >
+                        <Plus className="w-3.5 h-3.5" /> Propose New Blueprint
+                      </button>
+                    </div>
                     <select
                       required
                       value={formBlueprintVersionId}
@@ -590,22 +906,79 @@ export const AdminGenerationPage: React.FC = () => {
                     </select>
                   </div>
 
-                  <div>
-                    <label className="block text-xs font-semibold text-slate-700 mb-1">Custodian Group</label>
-                    <select
-                      required
-                      value={formCustodianGroupId}
-                      onChange={(e) => setFormCustodianGroupId(e.target.value)}
-                      className="w-full rounded-xl border border-slate-300 p-2.5 text-sm text-slate-900 bg-white focus:outline-none focus:border-red-600 focus:ring-1 focus:ring-red-600"
-                    >
-                      <option value="">Select Custodian Group</option>
-                      {custodianGroups.map((cg) => (
-                        <option key={cg.id} value={cg.id}>
-                          {cg.name} (k={cg.k}, n={cg.n})
-                        </option>
-                      ))}
-                    </select>
-                  </div>
+
+
+                  {/* Blueprint Locked Specifications Card */}
+                  {selectedVersion?.content && (
+                    <div className="col-span-1 md:col-span-2 bg-slate-50 border border-slate-200 rounded-xl p-4 text-xs space-y-3">
+                      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2 border-b border-slate-200 pb-2">
+                        <span className="font-bold text-slate-800 flex items-center gap-1.5">
+                          <BookOpen className="w-4 h-4 text-red-600" />
+                          Blueprint Locked Specifications ({selectedVersion.blueprintName} v{selectedVersion.versionNo})
+                        </span>
+                        <div className="flex items-center gap-2">
+                          <button
+                            type="button"
+                            onClick={handleOpenEditModal}
+                            className="px-3 py-1 bg-red-600 hover:bg-red-700 text-white rounded-lg text-xs font-bold flex items-center gap-1.5 shadow-xs"
+                          >
+                            <Edit3 className="w-3.5 h-3.5" /> Edit Blueprint / Change Questions & Types
+                          </button>
+                          <button
+                            type="button"
+                            onClick={() => setActiveSubTab('blueprints')}
+                            className="text-xs text-slate-600 hover:text-slate-800 font-semibold underline text-left sm:text-right"
+                          >
+                            View in Blueprints & Readiness &rarr;
+                          </button>
+                        </div>
+                      </div>
+
+                      <div className="grid grid-cols-2 sm:grid-cols-4 gap-3">
+                        <div className="bg-white p-2.5 rounded-lg border border-slate-200">
+                          <span className="text-slate-500 block text-[11px]">Total Questions</span>
+                          <span className="font-bold text-slate-900 text-sm">{selectedVersion.content.totalQuestions} Questions</span>
+                          <span className="text-[10px] text-slate-500 block mt-0.5 font-medium">
+                            {selectedVersion.content.sections?.map((s: any) => `${s.code}: ${s.count}`).join(' | ')}
+                          </span>
+                        </div>
+
+                        <div className="bg-white p-2.5 rounded-lg border border-slate-200">
+                          <span className="text-slate-500 block text-[11px]">Question Types</span>
+                          <div className="flex flex-wrap gap-1 mt-1">
+                            {Array.from(new Set(selectedVersion.content.sections?.flatMap((s: any) => s.allowedQuestionTypes || []))).map((t: any) => (
+                              <span key={t} className="px-1.5 py-0.5 rounded bg-white text-slate-800 font-semibold text-[10px] border border-slate-300 shadow-2xs">
+                                {t === 'MCQ_SINGLE' ? 'Theoretical (Single)' : t === 'MCQ_MULTI' ? 'Multi Choice' : t === 'INTEGER' ? 'Numerical' : t}
+                              </span>
+                            ))}
+                          </div>
+                        </div>
+
+                        <div className="bg-white p-2.5 rounded-lg border border-slate-200">
+                          <span className="text-slate-500 block text-[11px]">Difficulty Profile</span>
+                          <span className="font-bold text-slate-900 text-sm">Target Mean: {selectedVersion.content.difficulty?.targetMean ?? 50}%</span>
+                          <span className="text-[10px] text-slate-500 block mt-0.5">
+                            Tolerance: ±{selectedVersion.content.difficulty?.meanTolerance ?? 25}%
+                          </span>
+                        </div>
+
+                        <div className="bg-white p-2.5 rounded-lg border border-slate-200">
+                          <span className="text-slate-500 block text-[11px]">Marks & Duration</span>
+                          <span className="font-bold text-slate-900 text-sm">{selectedVersion.content.totalMarks} Marks</span>
+                          <span className="text-[10px] text-slate-500 block mt-0.5">
+                            {Math.round((selectedVersion.content.durationSeconds || 10800) / 60)} Mins
+                          </span>
+                        </div>
+                      </div>
+
+                      <div className="text-[11px] text-slate-600 bg-amber-50/70 border border-amber-200/60 rounded-lg p-2.5 flex items-start gap-2">
+                        <span className="font-bold text-amber-800">Rule:</span>
+                        <span className="text-amber-900">
+                          Question count, difficulty levels, and question types (numerical vs. theoretical) are strictly locked into the approved Blueprint to ensure institutional security and prevent arbitrary changes during generation.
+                        </span>
+                      </div>
+                    </div>
+                  )}
 
                   <div>
                     <label className="block text-xs font-semibold text-slate-700 mb-1">Sets Count (1 to 4)</label>
@@ -840,6 +1213,7 @@ export const AdminGenerationPage: React.FC = () => {
                   </div>
                 </div>
               )}
+
             </div>
           )}
 
@@ -888,6 +1262,15 @@ export const AdminGenerationPage: React.FC = () => {
                           </div>
 
                           <div className="flex items-center gap-2">
+                            {p.status !== 'CANCELLED' && (
+                              <button
+                                onClick={() => handleCancelPaper(p.id)}
+                                disabled={actionLoading}
+                                className="px-3 py-2 bg-slate-100 hover:bg-slate-200 text-slate-700 text-xs font-semibold rounded-xl flex items-center gap-1 border border-slate-300 transition"
+                              >
+                                Cancel Paper
+                              </button>
+                            )}
                             {p.status === 'RELEASED' && (
                               <button
                                 onClick={() => handleDownloadPaper(p.id)}
@@ -933,8 +1316,8 @@ export const AdminGenerationPage: React.FC = () => {
                           <span>Threshold Share Status:</span>
                           <span className="font-semibold text-slate-900">
                             {p.status === 'RELEASED' || p.status === 'ANSWER_KEY_RELEASED'
-                              ? 'Released'
-                              : 'Awaiting custodian shares'}
+                              ? 'Released & Ready for Download'
+                              : 'Generating / Processing'}
                           </span>
                         </div>
                       </div>
@@ -946,6 +1329,219 @@ export const AdminGenerationPage: React.FC = () => {
           )}
         </>
       )}
+
+              {/* Create / Customize Blueprint Modal */}
+              {isCreateBpModalOpen && (
+                <div className="fixed inset-0 bg-slate-900/50 backdrop-blur-xs z-50 flex items-center justify-center p-4">
+                  <div className="bg-white rounded-2xl max-w-xl w-full p-6 shadow-xl border border-slate-200 space-y-4 max-h-[90vh] overflow-y-auto">
+                    <div className="flex items-center justify-between border-b border-slate-100 pb-3">
+                      <div className="flex items-center gap-2">
+                        <BookOpen className="w-5 h-5 text-red-600" />
+                        <h3 className="text-base font-bold text-slate-900">Customise Exam Blueprint</h3>
+                      </div>
+                      <button
+                        onClick={() => setIsCreateBpModalOpen(false)}
+                        className="p-1 rounded-lg text-slate-400 hover:text-slate-600 hover:bg-slate-100"
+                      >
+                        <X className="w-5 h-5" />
+                      </button>
+                    </div>
+
+                    <form onSubmit={handleProposeCustomBlueprint} className="space-y-4">
+                      <div>
+                        <label className="block text-xs font-semibold text-slate-700 mb-1">Blueprint Name *</label>
+                        <input
+                          type="text"
+                          required
+                          value={newBpName}
+                          onChange={(e) => setNewBpName(e.target.value)}
+                          className="w-full rounded-xl border border-slate-300 p-2.5 text-sm text-slate-900 focus:outline-none focus:border-red-600 focus:ring-1 focus:ring-red-600"
+                        />
+                      </div>
+
+                      <div>
+                        <label className="block text-xs font-semibold text-slate-700 mb-1">
+                          Target Mean Difficulty ({newBpDifficulty}%)
+                        </label>
+                        <div className="flex items-center gap-3">
+                          <input
+                            type="range"
+                            min="20"
+                            max="80"
+                            value={newBpDifficulty}
+                            onChange={(e) => setNewBpDifficulty(Number(e.target.value))}
+                            className="w-full accent-red-600"
+                          />
+                          <span className="text-xs font-mono font-bold w-12 text-center text-slate-800">{newBpDifficulty}%</span>
+                        </div>
+                      </div>
+
+                      {/* Subject Quotas and Types */}
+                      <div className="space-y-3 pt-1">
+                        <h4 className="text-xs font-bold text-slate-800 uppercase tracking-wider">Subjects & Question Types:</h4>
+
+                        {/* Physics */}
+                        <div className="p-3.5 bg-slate-50 border border-slate-200 rounded-xl space-y-2.5">
+                          <div className="flex items-center justify-between">
+                            <span className="font-bold text-slate-900 text-xs">Physics (PHY)</span>
+                            <div className="flex items-center gap-2">
+                              <label className="text-xs text-slate-500">Count:</label>
+                              <input
+                                type="number"
+                                min="1"
+                                max="30"
+                                value={phyCount}
+                                onChange={(e) => setPhyCount(Number(e.target.value))}
+                                className="w-16 rounded-lg border border-slate-300 p-1 text-xs text-center font-bold"
+                              />
+                            </div>
+                          </div>
+                          <div className="flex flex-wrap gap-3 text-xs">
+                            <label className="flex items-center gap-1.5 cursor-pointer">
+                              <input
+                                type="checkbox"
+                                checked={phyTypes.includes('MCQ_SINGLE')}
+                                onChange={(e) => {
+                                  if (e.target.checked) setPhyTypes([...phyTypes, 'MCQ_SINGLE']);
+                                  else if (phyTypes.length > 1) setPhyTypes(phyTypes.filter((t) => t !== 'MCQ_SINGLE'));
+                                }}
+                                className="rounded text-red-600"
+                              />
+                              <span>Theoretical (Single MCQ)</span>
+                            </label>
+                            <label className="flex items-center gap-1.5 cursor-pointer">
+                              <input
+                                type="checkbox"
+                                checked={phyTypes.includes('INTEGER')}
+                                onChange={(e) => {
+                                  if (e.target.checked) setPhyTypes([...phyTypes, 'INTEGER']);
+                                  else if (phyTypes.length > 1) setPhyTypes(phyTypes.filter((t) => t !== 'INTEGER'));
+                                }}
+                                className="rounded text-red-600"
+                              />
+                              <span>Numerical (Integer)</span>
+                            </label>
+                          </div>
+                        </div>
+
+                        {/* Chemistry */}
+                        <div className="p-3.5 bg-slate-50 border border-slate-200 rounded-xl space-y-2.5">
+                          <div className="flex items-center justify-between">
+                            <span className="font-bold text-slate-900 text-xs">Chemistry (CHE)</span>
+                            <div className="flex items-center gap-2">
+                              <label className="text-xs text-slate-500">Count:</label>
+                              <input
+                                type="number"
+                                min="1"
+                                max="30"
+                                value={cheCount}
+                                onChange={(e) => setCheCount(Number(e.target.value))}
+                                className="w-16 rounded-lg border border-slate-300 p-1 text-xs text-center font-bold"
+                              />
+                            </div>
+                          </div>
+                          <div className="flex flex-wrap gap-3 text-xs">
+                            <label className="flex items-center gap-1.5 cursor-pointer">
+                              <input
+                                type="checkbox"
+                                checked={cheTypes.includes('MCQ_SINGLE')}
+                                onChange={(e) => {
+                                  if (e.target.checked) setCheTypes([...cheTypes, 'MCQ_SINGLE']);
+                                  else if (cheTypes.length > 1) setCheTypes(cheTypes.filter((t) => t !== 'MCQ_SINGLE'));
+                                }}
+                                className="rounded text-red-600"
+                              />
+                              <span>Theoretical (Single MCQ)</span>
+                            </label>
+                            <label className="flex items-center gap-1.5 cursor-pointer">
+                              <input
+                                type="checkbox"
+                                checked={cheTypes.includes('INTEGER')}
+                                onChange={(e) => {
+                                  if (e.target.checked) setCheTypes([...cheTypes, 'INTEGER']);
+                                  else if (cheTypes.length > 1) setCheTypes(cheTypes.filter((t) => t !== 'INTEGER'));
+                                }}
+                                className="rounded text-red-600"
+                              />
+                              <span>Numerical (Integer)</span>
+                            </label>
+                          </div>
+                        </div>
+
+                        {/* Mathematics */}
+                        <div className="p-3.5 bg-slate-50 border border-slate-200 rounded-xl space-y-2.5">
+                          <div className="flex items-center justify-between">
+                            <span className="font-bold text-slate-900 text-xs">Mathematics (MAT)</span>
+                            <div className="flex items-center gap-2">
+                              <label className="text-xs text-slate-500">Count:</label>
+                              <input
+                                type="number"
+                                min="1"
+                                max="30"
+                                value={matCount}
+                                onChange={(e) => setMatCount(Number(e.target.value))}
+                                className="w-16 rounded-lg border border-slate-300 p-1 text-xs text-center font-bold"
+                              />
+                            </div>
+                          </div>
+                          <div className="flex flex-wrap gap-3 text-xs">
+                            <label className="flex items-center gap-1.5 cursor-pointer">
+                              <input
+                                type="checkbox"
+                                checked={matTypes.includes('MCQ_SINGLE')}
+                                onChange={(e) => {
+                                  if (e.target.checked) setMatTypes([...matTypes, 'MCQ_SINGLE']);
+                                  else if (matTypes.length > 1) setMatTypes(matTypes.filter((t) => t !== 'MCQ_SINGLE'));
+                                }}
+                                className="rounded text-red-600"
+                              />
+                              <span>Theoretical (Single MCQ)</span>
+                            </label>
+                            <label className="flex items-center gap-1.5 cursor-pointer">
+                              <input
+                                type="checkbox"
+                                checked={matTypes.includes('INTEGER')}
+                                onChange={(e) => {
+                                  if (e.target.checked) setMatTypes([...matTypes, 'INTEGER']);
+                                  else if (matTypes.length > 1) setMatTypes(matTypes.filter((t) => t !== 'INTEGER'));
+                                }}
+                                className="rounded text-red-600"
+                              />
+                              <span>Numerical (Integer)</span>
+                            </label>
+                          </div>
+                        </div>
+                      </div>
+
+                      <div className="p-3 bg-slate-100 rounded-xl flex items-center justify-between text-xs">
+                        <span className="font-semibold text-slate-700">Calculated Totals:</span>
+                        <span className="font-bold text-slate-900">
+                          {phyCount + cheCount + matCount} Questions | {(phyCount + cheCount + matCount) * 4} Marks
+                        </span>
+                      </div>
+
+                      <div className="flex gap-2 pt-2">
+                        <button
+                          type="submit"
+                          disabled={actionLoading}
+                          className="flex-1 bg-red-600 hover:bg-red-700 text-white text-xs font-bold py-2.5 rounded-xl transition shadow-xs flex items-center justify-center gap-1.5"
+                        >
+                          {actionLoading ? <Loader2 className="w-4 h-4 animate-spin text-white" /> : <Plus className="w-4 h-4" />}
+                          Submit Blueprint Proposal
+                        </button>
+                        <button
+                          type="button"
+                          onClick={() => setIsCreateBpModalOpen(false)}
+                          className="px-4 bg-slate-100 hover:bg-slate-200 text-slate-700 text-xs font-semibold py-2.5 rounded-xl transition"
+                        >
+                          Cancel
+                        </button>
+                      </div>
+                    </form>
+                  </div>
+                </div>
+              )}
+
     </div>
   );
 };

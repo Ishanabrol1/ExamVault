@@ -54,7 +54,6 @@ export const Header: React.FC<HeaderProps> = ({ currentTab, onSelectTab }) => {
 
   const handleBrandClick = () => {
     if (role === 'ADMIN') onSelectTab('admin-generation');
-    else if (role === 'CUSTODIAN') onSelectTab('custodian-portal');
     else if (role === 'AUDITOR') onSelectTab('audit');
     else if (role === 'REVIEWER') onSelectTab('review-queue');
     else if (role === 'MODERATOR') onSelectTab('moderator-console');

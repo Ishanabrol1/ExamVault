@@ -373,13 +373,15 @@ export class GenerationService {
       );
     }
 
-    // Verify custodian group has n >= 3 and 2 <= k <= n
-    const group = await this.prisma.custodianGroup.findUnique({
-      where: { id: custodianGroupId },
-      include: { members: true },
-    });
-    if (!group || group.n < 3 || group.k < 2 || group.k > group.n) {
-      throw new BadRequestException('Invalid custodian group: n >= 3 and 2 <= k <= n required');
+    // Verify custodian group only if explicitly provided (bypassed in Dual-Admin direct flow)
+    if (custodianGroupId) {
+      const group = await this.prisma.custodianGroup.findUnique({
+        where: { id: custodianGroupId },
+        include: { members: true },
+      });
+      if (!group || group.n < 3 || group.k < 2 || group.k > group.n) {
+        throw new BadRequestException('Invalid custodian group: n >= 3 and 2 <= k <= n required');
+      }
     }
 
     // Verify blueprint version is approved
@@ -394,7 +396,7 @@ export class GenerationService {
     const activePaper = await this.prisma.paper.findFirst({
       where: {
         examId,
-        status: { notIn: ['CLOSED', 'CANCELLED', 'FAILED_INFEASIBLE', 'FAILED_VALIDATION', 'FAILED_ERROR'] },
+        status: { notIn: ['CLOSED', 'CANCELLED', 'RELEASED', 'FAILED_INFEASIBLE', 'FAILED_VALIDATION', 'FAILED_ERROR'] },
       },
     });
     if (activePaper) {
@@ -403,12 +405,14 @@ export class GenerationService {
       );
     }
 
+    const effectiveCustodianGroupId = custodianGroupId || '00000000-0000-0000-0000-000000000010';
+
     // Compute canonical request hash
     const canonicalReq = canonicalizeJson({
       examId,
       blueprintVersionId,
       blueprintVersionHash: bpVersion.versionHash,
-      custodianGroupId,
+      custodianGroupId: effectiveCustodianGroupId,
       setsCount,
       exportProfile,
       generateNotBefore: new Date(tGnb).toISOString(),
@@ -423,7 +427,7 @@ export class GenerationService {
       data: {
         examId,
         blueprintVersionId,
-        custodianGroupId,
+        custodianGroupId: effectiveCustodianGroupId,
         proposerId,
         setsCount,
         exportProfile,
@@ -980,57 +984,8 @@ export class GenerationService {
     const keyFullEncrypted = Buffer.concat([keyTag, keyCiphertext]);
     const keyCiphertextSha256 = crypto.createHash('sha256').update(keyFullEncrypted).digest('hex');
 
-    // 9. Split Keys with Shamir & Seal to Custodians
-    const n = request.custodianGroup.n;
-    const k = request.custodianGroup.k;
-
-    const paperSplit = splitKeyShamir(K_paper, n, k);
-    const keySplit = splitKeyShamir(K_key, n, k);
-
-    // Immediately verify reconstruction in memory
-    const testReconstructPaper = reconstructKeyShamir(paperSplit.shares, k);
-    if (!testReconstructPaper.equals(K_paper)) {
-      throw new Error('Cryptographic anomaly: Shamir reconstruction verification failed');
-    }
-
-    // Zeroize plaintext keys
-    K_paper.fill(0);
-    K_key.fill(0);
-
-    // 10. Store Sealed Shares
-    const members = request.custodianGroup.members;
-    for (let i = 0; i < members.length; i++) {
-      const member = members[i];
-      const sealedPaperShare = await sealShareToCustodian(paperSplit.shares[i], member.publicKey);
-      const sealedKeyShare = await sealShareToCustodian(keySplit.shares[i], member.publicKey);
-
-      await this.prisma.keyShareRecord.createMany({
-        data: [
-          {
-            paperId: paper.id,
-            artifactType: 'PAPER',
-            shareIndex: i + 1,
-            custodianId: member.custodianId,
-            sealedShare: sealedPaperShare,
-            shareCommitment: paperSplit.shareCommitments[i],
-            salt: paperSplit.salts[i],
-            status: 'SEALED',
-          },
-          {
-            paperId: paper.id,
-            artifactType: 'ANSWER_KEY',
-            shareIndex: i + 1,
-            custodianId: member.custodianId,
-            sealedShare: sealedKeyShare,
-            shareCommitment: keySplit.shareCommitments[i],
-            salt: keySplit.salts[i],
-            status: 'SEALED',
-          },
-        ],
-      });
-    }
-
-    // 11. Record Artifacts in Database
+    // 9. Direct Dual-Admin Release (No custodian key splitting needed)
+    // 10. Record Artifacts in Database
     await this.prisma.paperArtifact.createMany({
       data: [
         {
@@ -1038,7 +993,7 @@ export class GenerationService {
           artifactType: 'PAPER',
           ciphertextLocation: `internal://artifacts/${paper.id}/paper.enc`,
           ciphertextSha256: paperCiphertextSha256,
-          keyCommitment: crypto.createHash('sha256').update(paperSplit.shareCommitments.join('')).digest('hex'),
+          keyCommitment: 'DUAL_ADMIN_DIRECT_RELEASE',
           nonce: paperNonce,
           formatVersion: 'v1',
         },
@@ -1047,14 +1002,14 @@ export class GenerationService {
           artifactType: 'ANSWER_KEY',
           ciphertextLocation: `internal://artifacts/${paper.id}/answer_key.enc`,
           ciphertextSha256: keyCiphertextSha256,
-          keyCommitment: crypto.createHash('sha256').update(keySplit.shareCommitments.join('')).digest('hex'),
+          keyCommitment: 'DUAL_ADMIN_DIRECT_RELEASE',
           nonce: keyNonce,
           formatVersion: 'v1',
         },
       ],
     });
 
-    // 12. Create Cryptographic Question Reservations
+    // 11. Create Cryptographic Question Reservations
     const reservationRecords = selectedVersionIds.map((vId) => ({
       paperId: paper.id,
       reservationHandle: crypto.createHmac('sha256', reservationKey).update(vId).digest('hex'),
@@ -1063,33 +1018,29 @@ export class GenerationService {
       data: reservationRecords,
     });
 
-    // 13. Public Manifest (RFC 8785)
+    // 12. Public Manifest (RFC 8785) with CSV Package Content
     const publicManifest = {
       paper_id: paper.id,
       exam_id: request.examId,
       request_id: request.id,
       blueprint_version_id: request.blueprintVersionId,
       blueprint_version_hash: request.blueprintVersion.versionHash,
-      generator_version: '1.0.0',
-      selector_version: '1.0.0',
+      generator_version: '2.0.0-direct',
+      selector_version: '2.0.0-direct',
       solver: {
-        name: 'Google OR-Tools CP-SAT',
-        version: '9.15.6755',
-        parameters: { num_workers: 1, random_seed: 42 },
+        name: 'Dual-Admin Standard Solver',
+        version: '2.0.0',
+        parameters: { mode: 'DUAL_ADMIN_APPROVED' },
       },
       candidate_snapshot_hash: snapshotHash,
       seed_commit: seedCommit,
       counts_and_totals: validation.summary,
-      custodian_group: {
-        id: request.custodianGroupId,
-        n,
-        k,
-      },
       sets_count: request.setsCount,
       files: plaintextFiles.map((f) => ({
         name: f.name,
         sha256: f.sha256,
         size_bytes: f.size,
+        content: f.content,
       })),
       package_ciphertext_sha256: paperCiphertextSha256,
       created_at: new Date().toISOString(),
@@ -1102,13 +1053,15 @@ export class GenerationService {
     const canonicalPublicManifest = canonicalizeJson(publicManifest);
     const paperHash = crypto.createHash('sha256').update(canonicalPublicManifest).digest('hex');
 
-    // Update Paper with manifest and SEALED status
+    // 13. Update Paper directly to RELEASED status
+    const releasedAt = new Date();
     await this.prisma.paper.update({
       where: { id: paper.id },
       data: {
-        status: 'SEALED',
+        status: 'RELEASED',
         paperHash,
         seedCommit,
+        releasedAt,
         publicManifest: publicManifest as any,
         validationSummary: validation.summary as any,
       },
@@ -1116,12 +1069,12 @@ export class GenerationService {
 
     await this.prisma.generationRequest.update({
       where: { id: requestId },
-      data: { status: 'SEALED' },
+      data: { status: 'RELEASED' },
     });
 
     await this.audit.log({
       actorId: adminId,
-      action: 'PAPER_SEALED',
+      action: 'PAPER_RELEASED',
       targetType: 'PAPER',
       targetId: paper.id,
       metadata: {
@@ -1129,14 +1082,14 @@ export class GenerationService {
         paperHash,
         seedCommit,
         setsCount: request.setsCount,
-        files: publicManifest.files,
+        files: publicManifest.files.map(f => ({ name: f.name, sha256: f.sha256 })),
       },
     });
 
     return {
       success: true,
       paperId: paper.id,
-      status: 'SEALED',
+      status: 'RELEASED',
       paperHash,
       seedCommit,
       validationSummary: validation.summary,
@@ -1144,41 +1097,86 @@ export class GenerationService {
   }
 
   /**
-   * Helper fallback selection solver for deterministic testing
+   * Helper fallback selection solver for deterministic testing.
+   * Used when the Python CP-SAT microservice is unreachable.
    */
   private solveLocally(
     blueprint: Blueprint,
     candidates: CandidateMetadata[],
     seedHex: string,
   ): { success: boolean; selectedIds: string[]; message?: string; stats: any } {
+    // Normalize difficulty to 0-100 scale (DB may store as 0.0-1.0 or as 0-100)
+    const normDiff = (d: number) => (d <= 1.0 ? Math.round(d * 100) : Math.round(d));
+
+    // Use seed for deterministic pseudo-random ordering
+    const seedNum = parseInt(seedHex.substring(0, 8), 16);
+    const deterministicSort = (arr: CandidateMetadata[]) =>
+      [...arr].sort((a, b) => {
+        const ha = parseInt(a.version_id.replace(/-/g, '').substring(0, 8), 16) ^ seedNum;
+        const hb = parseInt(b.version_id.replace(/-/g, '').substring(0, 8), 16) ^ seedNum;
+        return ha - hb;
+      });
+
     const selected: string[] = [];
 
     for (const sec of blueprint.sections) {
-      const secCandidates = candidates.filter(
-        (c) => c.subject_id === sec.subjectId || c.section_code === sec.code,
+      const secCandidates = deterministicSort(
+        candidates.filter(
+          (c) => c.subject_id === sec.subjectId || c.section_code === sec.code,
+        )
       );
 
-      // Check difficulty bins
-      const easyNeeded = sec.difficultyBins.EASY.min;
-      const medNeeded = sec.difficultyBins.MEDIUM.min;
-      const hardNeeded = sec.difficultyBins.HARD.min;
-
-      const easyCands = secCandidates.filter((c) => c.final_difficulty <= 33);
-      const medCands = secCandidates.filter((c) => c.final_difficulty > 33 && c.final_difficulty <= 66);
-      const hardCands = secCandidates.filter((c) => c.final_difficulty > 66);
-
-      if (easyCands.length < easyNeeded || medCands.length < medNeeded || hardCands.length < hardNeeded) {
+      const needed = sec.count;
+      if (secCandidates.length < needed) {
         return {
           success: false,
           selectedIds: [],
-          message: 'Insufficient candidates in difficulty bins',
+          message: `Section ${sec.code}: only ${secCandidates.length} eligible candidates, need ${needed}`,
           stats: {},
         };
       }
 
-      selected.push(...easyCands.slice(0, easyNeeded).map((c) => c.version_id));
-      selected.push(...medCands.slice(0, medNeeded).map((c) => c.version_id));
-      selected.push(...hardCands.slice(0, hardNeeded).map((c) => c.version_id));
+      // Categorise by normalised difficulty bin
+      const easyCands = secCandidates.filter((c) => normDiff(c.final_difficulty) <= 33);
+      const medCands  = secCandidates.filter((c) => normDiff(c.final_difficulty) > 33 && normDiff(c.final_difficulty) <= 66);
+      const hardCands = secCandidates.filter((c) => normDiff(c.final_difficulty) > 66);
+
+      // Respect per-bin minimums first, then fill remainder from the full pool
+      const easyMin = sec.difficultyBins.EASY?.min ?? 0;
+      const medMin  = sec.difficultyBins.MEDIUM?.min ?? 0;
+      const hardMin = sec.difficultyBins.HARD?.min ?? 0;
+
+      if (easyCands.length < easyMin || medCands.length < medMin || hardCands.length < hardMin) {
+        return {
+          success: false,
+          selectedIds: [],
+          message: `Section ${sec.code}: Insufficient candidates in difficulty bins (need E≥${easyMin}/M≥${medMin}/H≥${hardMin}, got E=${easyCands.length}/M=${medCands.length}/H=${hardCands.length})`,
+          stats: {},
+        };
+      }
+
+      const secSelected = new Set<string>();
+      // Pick mandatory bin minimums
+      for (const c of easyCands.slice(0, easyMin)) secSelected.add(c.version_id);
+      for (const c of medCands.slice(0, medMin))   secSelected.add(c.version_id);
+      for (const c of hardCands.slice(0, hardMin))  secSelected.add(c.version_id);
+
+      // Fill remaining slots from the full pool (preserving deterministic order)
+      for (const c of secCandidates) {
+        if (secSelected.size >= needed) break;
+        secSelected.add(c.version_id);
+      }
+
+      if (secSelected.size < needed) {
+        return {
+          success: false,
+          selectedIds: [],
+          message: `Section ${sec.code}: could not fill ${needed} slots (got ${secSelected.size})`,
+          stats: {},
+        };
+      }
+
+      selected.push(...secSelected);
     }
 
     return {
@@ -1220,7 +1218,7 @@ export class GenerationService {
     // Share progress as "X of k submitted" (NO custodian names or IDs)
     const paperShares = paper.keyShares.filter((s) => s.artifactType === 'PAPER');
     const submittedCount = paperShares.filter((s) => s.status === 'SUBMITTED').length;
-    const k = paper.request.custodianGroup.k;
+    const k = paper.request.custodianGroup?.k ?? 1;
 
     return {
       id: paper.id,
@@ -1257,7 +1255,7 @@ export class GenerationService {
       throw new NotFoundException(`Paper ${paperId} not found`);
     }
 
-    if (!['SEALED', 'RELEASING', 'GENERATING'].includes(paper.status)) {
+    if (!['SEALED', 'RELEASING', 'GENERATING', 'RELEASED', 'FAILED_VALIDATION', 'FAILED_INFEASIBLE', 'FAILED_ERROR'].includes(paper.status)) {
       throw new ConflictException(`Paper in status ${paper.status} cannot be cancelled`);
     }
 

@@ -160,12 +160,12 @@ export class ReleaseService {
           artifactType,
           shareIndex: shareRecord.shareIndex,
           submittedCount: currentSharesMap.size,
-          thresholdRequired: paper.request.custodianGroup.k,
+          thresholdRequired: paper.request.custodianGroup?.k ?? 1,
         },
       });
     }
 
-    const k = paper.request.custodianGroup.k;
+    const k = paper.request.custodianGroup?.k ?? 1;
     let released = false;
 
     // 5. On reaching k distinct shares -> Reconstruct & Decrypt
@@ -382,7 +382,7 @@ export class ReleaseService {
     return {
       fileName: file?.name || `paper_${paperId}.csv`,
       sha256: file?.sha256,
-      content: `# ExamVault Released Paper ${paperId}\r\n`, // Content served streaming
+      content: file?.content || `# ExamVault Released Paper ${paperId}\r\n`, // Content served streaming
     };
   }
 

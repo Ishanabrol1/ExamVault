@@ -17,7 +17,6 @@ import { ModeratorConsole } from './pages/ModeratorConsole';
 import { AdminPoliciesPage } from './pages/AdminPoliciesPage';
 import { AdminGenerationPage } from './pages/AdminGenerationPage';
 import { AdminCorpusPage } from './pages/AdminCorpusPage';
-import { CustodianPortalPage } from './pages/CustodianPortalPage';
 import { VersionHistoryModal } from './components/VersionHistoryModal';
 import { AuthorFeedbackModal } from './components/AuthorFeedbackModal';
 import { Lock,
@@ -38,8 +37,6 @@ const getDefaultTabForRole = (role?: string): string => {
   switch (role) {
     case 'ADMIN':
       return 'admin-generation';
-    case 'CUSTODIAN':
-      return 'custodian-portal';
     case 'AUDITOR':
       return 'audit';
     case 'REVIEWER':
@@ -66,8 +63,6 @@ const isTabAllowedForRole = (tab: string, role?: string): boolean => {
         'audit',
         'stats',
       ].includes(tab);
-    case 'CUSTODIAN':
-      return ['custodian-portal', 'stats'].includes(tab);
     case 'AUDITOR':
       return ['audit', 'stats'].includes(tab);
     case 'REVIEWER':
@@ -192,8 +187,6 @@ const MainLayout: React.FC = () => {
         {resolvedTab === 'admin-policies' && <AdminPoliciesPage />}
         {resolvedTab === 'admin-corpus' && <AdminCorpusPage />}
 
-        {/* Custodian Portal Tab */}
-        {resolvedTab === 'custodian-portal' && <CustodianPortalPage />}
 
         {/* Auditor Tab */}
         {resolvedTab === 'audit' && <AuditorPage />}

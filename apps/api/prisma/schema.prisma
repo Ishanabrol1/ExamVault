@@ -913,7 +913,7 @@ model GenerationRequest {
   id                       String   @id @default(uuid()) @db.Uuid
   examId                   String   @map("exam_id") @db.Uuid
   blueprintVersionId       String   @map("blueprint_version_id") @db.Uuid
-  custodianGroupId         String   @map("custodian_group_id") @db.Uuid
+  custodianGroupId         String?  @map("custodian_group_id") @db.Uuid
   proposerId               String   @map("proposer_id") @db.Uuid
   status                   String   @default("REQUESTED") @db.VarChar(32)
   setsCount                Int      @default(1) @map("sets_count")
@@ -929,7 +929,7 @@ model GenerationRequest {
 
   exam             Exam                 @relation(fields: [examId], references: [id], onDelete: Cascade)
   blueprintVersion BlueprintVersion     @relation(fields: [blueprintVersionId], references: [id])
-  custodianGroup   CustodianGroup       @relation(fields: [custodianGroupId], references: [id])
+  custodianGroup   CustodianGroup?      @relation(fields: [custodianGroupId], references: [id])
   proposer         User                 @relation("ProposedGenerations", fields: [proposerId], references: [id])
   approvals        GenerationApproval[]
   paper            Paper?
