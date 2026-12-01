@@ -207,6 +207,14 @@ export const Header: React.FC<HeaderProps> = ({ currentTab, onSelectTab }) => {
               </button>
 
               <button
+                onClick={() => onSelectTab('admin-ai')}
+                className={getNavButtonClass('admin-ai')}
+              >
+                <Shield className="w-3.5 h-3.5 text-red-600" />
+                <span>AI Governance</span>
+              </button>
+
+              <button
                 onClick={() => onSelectTab('audit')}
                 className={getNavButtonClass('audit')}
               >

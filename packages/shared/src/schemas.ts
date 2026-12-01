@@ -1,7 +1,7 @@
 import { z } from 'zod';
 
 // ── Enums ──────────────────────────────────────────────────────────
-export const UserRole = z.enum(['ADMIN', 'EXAMINER', 'REVIEWER', 'AUDITOR', 'MODERATOR', 'CUSTODIAN']);
+export const UserRole = z.enum(['ADMIN', 'EXAMINER', 'REVIEWER', 'AUDITOR', 'MODERATOR', 'CUSTODIAN', 'AI_SERVICE', 'AI_APPROVER']);
 export type UserRole = z.infer<typeof UserRole>;
 
 export const QuestionType = z.enum(['MCQ_SINGLE', 'MCQ_MULTI', 'INTEGER']);
@@ -136,6 +136,21 @@ export const AuditAction = z.enum([
   'DRAFT_CHECK_RATE_LIMITED',
   'SUBMISSION_BLOCKED_PAST_PAPER',
   'JUSTIFICATION_SUBMITTED',
+  // AI Add-On audit events
+  'AI_PROVIDER_CREATED',
+  'AI_PROVIDER_UPDATED',
+  'AI_PROVIDER_ATTESTED',
+  'AI_KILL_SWITCH_TOGGLED',
+  'AI_REVIEW_COMPLETED',
+  'AI_REVIEW_FAILED',
+  'AI_AUTONOMOUS_APPROVAL',
+  'POLICY_AUTO_APPROVAL',
+  'AI_GENERATION_BATCH_CREATED',
+  'AI_GENERATION_BATCH_COMPLETED',
+  'AI_AUTONOMY_ACKNOWLEDGED',
+  'AI_RETROSPECTIVE_SAMPLED',
+  'AI_EXPOSURE_RECORDED',
+  'AI_TEST_CONNECTION',
 ]);
 export type AuditAction = z.infer<typeof AuditAction>;
 
@@ -461,24 +476,98 @@ export const ApprovalPolicySchema = z.object({
 });
 export type ApprovalPolicy = z.infer<typeof ApprovalPolicySchema>;
 
-export const ProposePolicySchema = z.object({
-  examId: z.string().uuid().optional(),
-  subjectId: z.string().uuid().optional(),
-  questionType: QuestionType.optional(),
-  requiredReviewers: z.number().int().min(1).default(2),
-  requireBlindSolve: z.boolean().default(true),
-  requireModerator: z.boolean().default(true),
-  requireLanguageReview: z.boolean().default(true),
-  maxReviewDays: z.number().int().min(1).default(7),
-  difficultyTolerance: z.number().min(0).max(100).default(20),
-  exactMatchThreshold: z.number().min(0).max(1).default(1.0),
-  highSimilarityThreshold: z.number().min(0).max(1).default(0.85),
-  mediumSimilarityThreshold: z.number().min(0).max(1).default(0.60),
-  // Step 2 Add-On: past-paper policy fields
-  pastPaperMatchAction: z.enum(['WARN', 'BLOCK_UNLESS_JUSTIFIED', 'BLOCK']).default('BLOCK_UNLESS_JUSTIFIED'),
-  mediumMatchAction: z.enum(['WARN', 'NONE']).default('WARN'),
-  treatNumberChangedAsDuplicate: z.boolean().default(true),
-});
+export const AiReviewMode = z.enum(['HUMAN_ONLY', 'AI_THEN_HUMAN', 'AI_ONLY']);
+export type AiReviewMode = z.infer<typeof AiReviewMode>;
+
+export const AiCheckType = z.enum([
+  'ANSWER_CORRECTNESS',
+  'TOPIC_FIT',
+  'DIFFICULTY_AND_TIME',
+  'CLARITY_AMBIGUITY',
+  'OPTION_QUALITY',
+  'LANGUAGE',
+]);
+export type AiCheckType = z.infer<typeof AiCheckType>;
+
+export const ReviewerSeesAiReport = z.enum(['AFTER_BLIND_ANSWER', 'HIDDEN']);
+export type ReviewerSeesAiReport = z.infer<typeof ReviewerSeesAiReport>;
+
+export const ModeratorSignoffMode = z.enum(['ALWAYS', 'ON_EXCEPTION']);
+export type ModeratorSignoffMode = z.infer<typeof ModeratorSignoffMode>;
+
+export const AiHighFlagAction = z.enum(['ROUTE_TO_MODERATOR', 'RETURN_TO_AUTHOR', 'AUTO_REJECT']);
+export type AiHighFlagAction = z.infer<typeof AiHighFlagAction>;
+
+export const AiMediumFlagAction = z.enum(['SHOW_ONLY', 'ROUTE_TO_MODERATOR']);
+export type AiMediumFlagAction = z.infer<typeof AiMediumFlagAction>;
+
+export const AiFailureBehavior = z.enum(['HOLD', 'FALLBACK_TO_HUMAN', 'PROCEED_WITHOUT_AI']);
+export type AiFailureBehavior = z.infer<typeof AiFailureBehavior>;
+
+export const ProposePolicySchema = z
+  .object({
+    examId: z.string().uuid().optional(),
+    subjectId: z.string().uuid().optional(),
+    questionType: QuestionType.optional(),
+    requiredReviewers: z.number().int().min(0).max(5).default(2),
+    requireBlindSolve: z.boolean().default(true),
+    requireModerator: z.boolean().default(true),
+    requireLanguageReview: z.boolean().default(true),
+    maxReviewDays: z.number().int().min(1).default(7),
+    difficultyTolerance: z.number().min(0).max(100).default(20),
+    exactMatchThreshold: z.number().min(0).max(1).default(1.0),
+    highSimilarityThreshold: z.number().min(0).max(1).default(0.85),
+    mediumSimilarityThreshold: z.number().min(0).max(1).default(0.60),
+    // Step 2 Add-On: past-paper policy fields
+    pastPaperMatchAction: z.enum(['WARN', 'BLOCK_UNLESS_JUSTIFIED', 'BLOCK']).default('BLOCK_UNLESS_JUSTIFIED'),
+    mediumMatchAction: z.enum(['WARN', 'NONE']).default('WARN'),
+    treatNumberChangedAsDuplicate: z.boolean().default(true),
+    spotCheckRate: z.number().min(0).max(100).default(10),
+    // AI Add-On fields (section 4.1)
+    aiReviewMode: AiReviewMode.default('HUMAN_ONLY'),
+    aiProviderId: z.string().uuid().nullable().optional(),
+    reviewModelId: z.string().max(128).nullable().optional(),
+    aiChecks: z
+      .array(AiCheckType)
+      .default([
+        'ANSWER_CORRECTNESS',
+        'TOPIC_FIT',
+        'DIFFICULTY_AND_TIME',
+        'CLARITY_AMBIGUITY',
+        'OPTION_QUALITY',
+        'LANGUAGE',
+      ]),
+    sendAnswerKeyToProvider: z.boolean().default(false),
+    reviewerSeesAiReport: ReviewerSeesAiReport.default('AFTER_BLIND_ANSWER'),
+    moderatorSignoffAiReviewed: ModeratorSignoffMode.default('ON_EXCEPTION'),
+    aiGeneratedHumanReviewers: z.number().int().min(0).max(5).default(2),
+    moderatorSignoffAiGenerated: ModeratorSignoffMode.default('ON_EXCEPTION'),
+    requireDistinctReviewModel: z.boolean().default(true),
+    aiHighFlagAction: AiHighFlagAction.default('ROUTE_TO_MODERATOR'),
+    aiMediumFlagAction: AiMediumFlagAction.default('SHOW_ONLY'),
+    aiRunCount: z.number().int().min(1).max(7).default(3),
+    aiSpreadToleranceDifficulty: z.number().min(1).max(100).default(25),
+    aiSpreadToleranceTimePercent: z.number().min(1).max(200).default(30),
+    aiFailureBehavior: AiFailureBehavior.default('HOLD'),
+    retrospectiveSampleRate: z.number().min(0).max(100).default(10),
+    autonomyAckExpiryDays: z.number().int().min(1).max(365).default(90),
+  })
+  .superRefine((data, ctx) => {
+    if (data.aiFailureBehavior === 'PROCEED_WITHOUT_AI' && data.aiReviewMode !== 'AI_THEN_HUMAN') {
+      ctx.addIssue({
+        code: z.ZodIssueCode.custom,
+        path: ['aiFailureBehavior'],
+        message: 'PROCEED_WITHOUT_AI is only valid when aiReviewMode is AI_THEN_HUMAN',
+      });
+    }
+    if (data.aiReviewMode !== 'AI_ONLY' && data.requiredReviewers < 1) {
+      ctx.addIssue({
+        code: z.ZodIssueCode.custom,
+        path: ['requiredReviewers'],
+        message: 'requiredReviewers must be at least 1 unless aiReviewMode is AI_ONLY',
+      });
+    }
+  });
 export type ProposePolicyInput = z.infer<typeof ProposePolicySchema>;
 
 export const ApprovePolicySchema = z.object({
@@ -786,3 +875,61 @@ export const SubmitJustificationSchema = z.object({
 });
 export type SubmitJustificationInput = z.infer<typeof SubmitJustificationSchema>;
 
+
+
+// ── AI Add-On Schemas ──────────────────────────────────────────────
+
+export const AiProviderType = z.enum(['MOCK', 'LOCAL', 'HOSTED']);
+export type AiProviderType = z.infer<typeof AiProviderType>;
+
+export const CreateAiProviderSchema = z.object({
+  name: z.string().min(2).max(128),
+  providerType: AiProviderType,
+  baseUrl: z.string().url().optional(),
+  modelId: z.string().min(1).max(128),
+  modelVersion: z.string().min(1).max(128),
+  apiKeyRef: z.string().min(1).max(128).optional(),
+});
+export type CreateAiProviderInput = z.infer<typeof CreateAiProviderSchema>;
+
+export const AttestAiProviderSchema = z.object({
+  providerId: z.string().uuid(),
+  dataLocationNote: z.string().min(3).max(500),
+  retentionTermsReference: z.string().min(5).max(1000),
+  retentionTermsLink: z.string().url().optional(),
+  noTrainingAttested: z.boolean(),
+  zeroRetentionAttested: z.boolean(),
+  expiryDays: z.number().int().min(1).max(365).default(90),
+  totpToken: z.string().length(6).regex(/^\d{6}$/),
+});
+export type AttestAiProviderInput = z.infer<typeof AttestAiProviderSchema>;
+
+export const ToggleKillSwitchSchema = z.object({
+  examId: z.string().uuid().optional(),
+  isActive: z.boolean(),
+  reason: z.string().min(5).max(500),
+  totpToken: z.string().length(6).regex(/^\d{6}$/),
+});
+export type ToggleKillSwitchInput = z.infer<typeof ToggleKillSwitchSchema>;
+
+export const CreateAiGenerationBatchSchema = z.object({
+  examId: z.string().uuid(),
+  subjectId: z.string().uuid(),
+  topicId: z.string().uuid().optional(),
+  questionType: QuestionType,
+  targetDifficulty: z.number().min(0).max(100).default(50),
+  cognitiveLevel: CognitiveLevel.default('APPLY'),
+  language: Language.default('EN'),
+  count: z.number().int().min(1).max(10).default(2),
+  providerId: z.string().uuid().optional(),
+  reviewProviderId: z.string().uuid().optional(),
+  seedConcept: z.string().max(1000).optional(),
+});
+export type CreateAiGenerationBatchInput = z.infer<typeof CreateAiGenerationBatchSchema>;
+
+export const AutonomyAckSchema = z.object({
+  examId: z.string().uuid().optional(),
+  policyId: z.string().uuid(),
+  totpToken: z.string().length(6).regex(/^\d{6}$/),
+});
+export type AutonomyAckInput = z.infer<typeof AutonomyAckSchema>;

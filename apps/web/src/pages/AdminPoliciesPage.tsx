@@ -20,6 +20,12 @@ import {
   Clock,
 } from '../lib/icons';
 
+const formatAiReviewMode = (mode?: string) => {
+  if (mode === 'AI_ONLY') return 'AI Only (No Human Reviewers)';
+  if (mode === 'AI_THEN_HUMAN') return 'AI + Human Review';
+  return 'Human Only (No AI Reviewer)';
+};
+
 export const AdminPoliciesPage: React.FC = () => {
   const { user } = useAuth();
   const [activeSubTab, setActiveSubTab] = useState<'policies' | 'originality' | 'corpus'>('policies');
@@ -310,7 +316,7 @@ export const AdminPoliciesPage: React.FC = () => {
                 <div>
                   <div className="flex items-center space-x-2">
                     <span className="font-bold text-xs text-amber-950">
-                      Pending Proposal v{pendingProposal.version} ({pendingProposal.requiredReviewers} Reviewers, ±{pendingProposal.difficultyTolerance}pts)
+                      Pending Proposal v{pendingProposal.version} — {formatAiReviewMode(pendingProposal.aiReviewMode)} ({pendingProposal.requiredReviewers} Human Reviewers, ±{pendingProposal.difficultyTolerance}pts)
                     </span>
                     <span className="text-[10px] font-semibold bg-amber-200 text-amber-900 px-1.5 py-0.5 rounded font-bold border border-amber-300">
                       Awaiting 2nd Admin
@@ -372,7 +378,7 @@ export const AdminPoliciesPage: React.FC = () => {
                 <div className="flex items-center space-x-2">
                   <span className="inline-flex items-center text-xs font-bold text-emerald-800 bg-emerald-50 border border-emerald-200 px-2.5 py-0.5 rounded-md">
                     <CheckCircle2 className="w-3.5 h-3.5 mr-1 text-emerald-600" />
-                    Active (Dual-Approved)
+                    Active (Dual-Approved) • {formatAiReviewMode(activePolicy.aiReviewMode)}
                   </span>
                 </div>
               </div>
@@ -389,6 +395,9 @@ export const AdminPoliciesPage: React.FC = () => {
                       {activePolicy.requiredReviewers === 1 ? '1 Reviewer (Fast-Track)' : `${activePolicy.requiredReviewers} Reviewers`}
                     </span>
                   </div>
+                  <span className="inline-block mt-1 text-[10px] font-semibold px-1.5 py-0.5 rounded bg-white border border-slate-200 text-slate-700">
+                    {formatAiReviewMode(activePolicy.aiReviewMode)}
+                  </span>
                 </div>
 
                 <div className="p-2.5 bg-slate-50 rounded-lg border border-slate-200/80 space-y-0.5">
@@ -512,6 +521,22 @@ export const AdminPoliciesPage: React.FC = () => {
                           <span className="font-bold text-xs text-slate-900 block">
                             {p.requiredReviewers === 1 ? '1 Reviewer' : `${p.requiredReviewers} Reviewers`}
                           </span>
+                          <span
+                            className={`inline-block mt-1 text-[10px] font-semibold px-1.5 py-0.5 rounded border ${
+                              p.aiReviewMode === 'AI_ONLY'
+                                ? 'bg-red-50 text-red-700 border-red-200'
+                                : p.aiReviewMode === 'AI_THEN_HUMAN'
+                                  ? 'bg-amber-50 text-amber-800 border-amber-200'
+                                  : 'bg-slate-100 text-slate-600 border-slate-200'
+                            }`}
+                          >
+                            {formatAiReviewMode(p.aiReviewMode)}
+                          </span>
+                          {p.aiReviewMode && p.aiReviewMode !== 'HUMAN_ONLY' && (
+                            <span className="block text-[10px] text-slate-500 mt-0.5">
+                              AI-Gen Human Review: {p.aiGeneratedHumanReviewers ?? 2}
+                            </span>
+                          )}
                         </td>
                         <td className="px-5 py-3 space-y-0.5">
                           <span className="block font-semibold text-slate-800">

@@ -1,5 +1,5 @@
 import { z } from 'zod';
-export declare const UserRole: z.ZodEnum<["ADMIN", "EXAMINER", "REVIEWER", "AUDITOR", "MODERATOR", "CUSTODIAN"]>;
+export declare const UserRole: z.ZodEnum<["ADMIN", "EXAMINER", "REVIEWER", "AUDITOR", "MODERATOR", "CUSTODIAN", "AI_SERVICE", "AI_APPROVER"]>;
 export type UserRole = z.infer<typeof UserRole>;
 export declare const QuestionType: z.ZodEnum<["MCQ_SINGLE", "MCQ_MULTI", "INTEGER"]>;
 export type QuestionType = z.infer<typeof QuestionType>;
@@ -19,34 +19,34 @@ export declare const CognitiveLevel: z.ZodEnum<["REMEMBER", "UNDERSTAND", "APPLY
 export type CognitiveLevel = z.infer<typeof CognitiveLevel>;
 export declare const Language: z.ZodEnum<["EN", "HI", "BILINGUAL"]>;
 export type Language = z.infer<typeof Language>;
-export declare const AuditAction: z.ZodEnum<["LOGIN_SUCCESS", "LOGIN_FAILURE", "LOGOUT", "MFA_SETUP", "MFA_VERIFY", "MFA_FAILURE", "USER_CREATE", "USER_UPDATE", "USER_DELETE", "ROLE_CHANGE", "SYLLABUS_CREATE", "SYLLABUS_UPDATE", "SYLLABUS_DELETE", "QUESTION_CREATE", "QUESTION_EDIT", "QUESTION_SUBMIT", "QUESTION_WITHDRAW", "QUESTION_READ", "QUESTION_CONTENT_READ", "IMPORT_START", "IMPORT_SUCCESS", "IMPORT_FAILURE", "ACCESS_DENIED", "SCREENING_START", "SCREENING_COMPLETE", "DUPLICATE_FLAGGED", "DUPLICATE_DISPOSITION", "REVIEWER_ASSIGNMENT", "BLIND_ANSWER_SUBMIT", "KEY_REVEAL", "REVIEW_DECISION", "DISAGREEMENT_RAISED", "DISAGREEMENT_RESOLVED", "MODERATOR_DECISION", "APPROVAL_SIGNED", "NEW_VERSION_CREATE", "VERSION_SUPERSEDED", "VERSION_RETIRED", "POLICY_PROPOSE", "POLICY_APPROVE", "CONFLICT_UPDATE", "STEP_UP_MFA_SUCCESS", "STEP_UP_MFA_FAILURE", "ORIGINALITY_SERVICE_FAILURE", "REVIEW_COMMENT_READ", "REVIEW_REASSIGN", "QUESTION_REVIEW_START", "QUESTION_APPROVE", "QUESTION_REJECT", "PAPER_GENERATE", "KEY_RELEASE", "CORPUS_IMPORTED", "CORPUS_DISABLED", "CORPUS_INDEX_BUILT", "DRAFT_CHECK_PERFORMED", "DRAFT_CHECK_RATE_LIMITED", "SUBMISSION_BLOCKED_PAST_PAPER", "JUSTIFICATION_SUBMITTED"]>;
+export declare const AuditAction: z.ZodEnum<["LOGIN_SUCCESS", "LOGIN_FAILURE", "LOGOUT", "MFA_SETUP", "MFA_VERIFY", "MFA_FAILURE", "USER_CREATE", "USER_UPDATE", "USER_DELETE", "ROLE_CHANGE", "SYLLABUS_CREATE", "SYLLABUS_UPDATE", "SYLLABUS_DELETE", "QUESTION_CREATE", "QUESTION_EDIT", "QUESTION_SUBMIT", "QUESTION_WITHDRAW", "QUESTION_READ", "QUESTION_CONTENT_READ", "IMPORT_START", "IMPORT_SUCCESS", "IMPORT_FAILURE", "ACCESS_DENIED", "SCREENING_START", "SCREENING_COMPLETE", "DUPLICATE_FLAGGED", "DUPLICATE_DISPOSITION", "REVIEWER_ASSIGNMENT", "BLIND_ANSWER_SUBMIT", "KEY_REVEAL", "REVIEW_DECISION", "DISAGREEMENT_RAISED", "DISAGREEMENT_RESOLVED", "MODERATOR_DECISION", "APPROVAL_SIGNED", "NEW_VERSION_CREATE", "VERSION_SUPERSEDED", "VERSION_RETIRED", "POLICY_PROPOSE", "POLICY_APPROVE", "CONFLICT_UPDATE", "STEP_UP_MFA_SUCCESS", "STEP_UP_MFA_FAILURE", "ORIGINALITY_SERVICE_FAILURE", "REVIEW_COMMENT_READ", "REVIEW_REASSIGN", "QUESTION_REVIEW_START", "QUESTION_APPROVE", "QUESTION_REJECT", "PAPER_GENERATE", "KEY_RELEASE", "CORPUS_IMPORTED", "CORPUS_DISABLED", "CORPUS_INDEX_BUILT", "DRAFT_CHECK_PERFORMED", "DRAFT_CHECK_RATE_LIMITED", "SUBMISSION_BLOCKED_PAST_PAPER", "JUSTIFICATION_SUBMITTED", "AI_PROVIDER_CREATED", "AI_PROVIDER_UPDATED", "AI_PROVIDER_ATTESTED", "AI_KILL_SWITCH_TOGGLED", "AI_REVIEW_COMPLETED", "AI_REVIEW_FAILED", "AI_AUTONOMOUS_APPROVAL", "POLICY_AUTO_APPROVAL", "AI_GENERATION_BATCH_CREATED", "AI_GENERATION_BATCH_COMPLETED", "AI_AUTONOMY_ACKNOWLEDGED", "AI_RETROSPECTIVE_SAMPLED", "AI_EXPOSURE_RECORDED", "AI_TEST_CONNECTION"]>;
 export type AuditAction = z.infer<typeof AuditAction>;
 export declare const CreateUserSchema: z.ZodObject<{
     email: z.ZodString;
     name: z.ZodString;
-    role: z.ZodEnum<["ADMIN", "EXAMINER", "REVIEWER", "AUDITOR", "MODERATOR", "CUSTODIAN"]>;
+    role: z.ZodEnum<["ADMIN", "EXAMINER", "REVIEWER", "AUDITOR", "MODERATOR", "CUSTODIAN", "AI_SERVICE", "AI_APPROVER"]>;
     password: z.ZodString;
 }, "strip", z.ZodTypeAny, {
     email: string;
     name: string;
-    role: "ADMIN" | "EXAMINER" | "REVIEWER" | "AUDITOR" | "MODERATOR" | "CUSTODIAN";
+    role: "ADMIN" | "EXAMINER" | "REVIEWER" | "AUDITOR" | "MODERATOR" | "CUSTODIAN" | "AI_SERVICE" | "AI_APPROVER";
     password: string;
 }, {
     email: string;
     name: string;
-    role: "ADMIN" | "EXAMINER" | "REVIEWER" | "AUDITOR" | "MODERATOR" | "CUSTODIAN";
+    role: "ADMIN" | "EXAMINER" | "REVIEWER" | "AUDITOR" | "MODERATOR" | "CUSTODIAN" | "AI_SERVICE" | "AI_APPROVER";
     password: string;
 }>;
 export type CreateUserInput = z.infer<typeof CreateUserSchema>;
 export declare const UpdateUserSchema: z.ZodObject<{
     name: z.ZodOptional<z.ZodString>;
-    role: z.ZodOptional<z.ZodEnum<["ADMIN", "EXAMINER", "REVIEWER", "AUDITOR", "MODERATOR", "CUSTODIAN"]>>;
+    role: z.ZodOptional<z.ZodEnum<["ADMIN", "EXAMINER", "REVIEWER", "AUDITOR", "MODERATOR", "CUSTODIAN", "AI_SERVICE", "AI_APPROVER"]>>;
 }, "strip", z.ZodTypeAny, {
     name?: string | undefined;
-    role?: "ADMIN" | "EXAMINER" | "REVIEWER" | "AUDITOR" | "MODERATOR" | "CUSTODIAN" | undefined;
+    role?: "ADMIN" | "EXAMINER" | "REVIEWER" | "AUDITOR" | "MODERATOR" | "CUSTODIAN" | "AI_SERVICE" | "AI_APPROVER" | undefined;
 }, {
     name?: string | undefined;
-    role?: "ADMIN" | "EXAMINER" | "REVIEWER" | "AUDITOR" | "MODERATOR" | "CUSTODIAN" | undefined;
+    role?: "ADMIN" | "EXAMINER" | "REVIEWER" | "AUDITOR" | "MODERATOR" | "CUSTODIAN" | "AI_SERVICE" | "AI_APPROVER" | undefined;
 }>;
 export type UpdateUserInput = z.infer<typeof UpdateUserSchema>;
 export declare const LoginSchema: z.ZodObject<{
@@ -72,14 +72,14 @@ export declare const UserResponseSchema: z.ZodObject<{
     id: z.ZodString;
     email: z.ZodString;
     name: z.ZodString;
-    role: z.ZodEnum<["ADMIN", "EXAMINER", "REVIEWER", "AUDITOR", "MODERATOR", "CUSTODIAN"]>;
+    role: z.ZodEnum<["ADMIN", "EXAMINER", "REVIEWER", "AUDITOR", "MODERATOR", "CUSTODIAN", "AI_SERVICE", "AI_APPROVER"]>;
     mfaEnabled: z.ZodBoolean;
     createdAt: z.ZodString;
     updatedAt: z.ZodString;
 }, "strip", z.ZodTypeAny, {
     email: string;
     name: string;
-    role: "ADMIN" | "EXAMINER" | "REVIEWER" | "AUDITOR" | "MODERATOR" | "CUSTODIAN";
+    role: "ADMIN" | "EXAMINER" | "REVIEWER" | "AUDITOR" | "MODERATOR" | "CUSTODIAN" | "AI_SERVICE" | "AI_APPROVER";
     id: string;
     mfaEnabled: boolean;
     createdAt: string;
@@ -87,7 +87,7 @@ export declare const UserResponseSchema: z.ZodObject<{
 }, {
     email: string;
     name: string;
-    role: "ADMIN" | "EXAMINER" | "REVIEWER" | "AUDITOR" | "MODERATOR" | "CUSTODIAN";
+    role: "ADMIN" | "EXAMINER" | "REVIEWER" | "AUDITOR" | "MODERATOR" | "CUSTODIAN" | "AI_SERVICE" | "AI_APPROVER";
     id: string;
     mfaEnabled: boolean;
     createdAt: string;
@@ -1041,7 +1041,7 @@ export declare const AuditEventResponseSchema: z.ZodObject<{
     timestamp: z.ZodString;
     actorId: z.ZodNullable<z.ZodString>;
     actorEmail: z.ZodOptional<z.ZodString>;
-    action: z.ZodEnum<["LOGIN_SUCCESS", "LOGIN_FAILURE", "LOGOUT", "MFA_SETUP", "MFA_VERIFY", "MFA_FAILURE", "USER_CREATE", "USER_UPDATE", "USER_DELETE", "ROLE_CHANGE", "SYLLABUS_CREATE", "SYLLABUS_UPDATE", "SYLLABUS_DELETE", "QUESTION_CREATE", "QUESTION_EDIT", "QUESTION_SUBMIT", "QUESTION_WITHDRAW", "QUESTION_READ", "QUESTION_CONTENT_READ", "IMPORT_START", "IMPORT_SUCCESS", "IMPORT_FAILURE", "ACCESS_DENIED", "SCREENING_START", "SCREENING_COMPLETE", "DUPLICATE_FLAGGED", "DUPLICATE_DISPOSITION", "REVIEWER_ASSIGNMENT", "BLIND_ANSWER_SUBMIT", "KEY_REVEAL", "REVIEW_DECISION", "DISAGREEMENT_RAISED", "DISAGREEMENT_RESOLVED", "MODERATOR_DECISION", "APPROVAL_SIGNED", "NEW_VERSION_CREATE", "VERSION_SUPERSEDED", "VERSION_RETIRED", "POLICY_PROPOSE", "POLICY_APPROVE", "CONFLICT_UPDATE", "STEP_UP_MFA_SUCCESS", "STEP_UP_MFA_FAILURE", "ORIGINALITY_SERVICE_FAILURE", "REVIEW_COMMENT_READ", "REVIEW_REASSIGN", "QUESTION_REVIEW_START", "QUESTION_APPROVE", "QUESTION_REJECT", "PAPER_GENERATE", "KEY_RELEASE", "CORPUS_IMPORTED", "CORPUS_DISABLED", "CORPUS_INDEX_BUILT", "DRAFT_CHECK_PERFORMED", "DRAFT_CHECK_RATE_LIMITED", "SUBMISSION_BLOCKED_PAST_PAPER", "JUSTIFICATION_SUBMITTED"]>;
+    action: z.ZodEnum<["LOGIN_SUCCESS", "LOGIN_FAILURE", "LOGOUT", "MFA_SETUP", "MFA_VERIFY", "MFA_FAILURE", "USER_CREATE", "USER_UPDATE", "USER_DELETE", "ROLE_CHANGE", "SYLLABUS_CREATE", "SYLLABUS_UPDATE", "SYLLABUS_DELETE", "QUESTION_CREATE", "QUESTION_EDIT", "QUESTION_SUBMIT", "QUESTION_WITHDRAW", "QUESTION_READ", "QUESTION_CONTENT_READ", "IMPORT_START", "IMPORT_SUCCESS", "IMPORT_FAILURE", "ACCESS_DENIED", "SCREENING_START", "SCREENING_COMPLETE", "DUPLICATE_FLAGGED", "DUPLICATE_DISPOSITION", "REVIEWER_ASSIGNMENT", "BLIND_ANSWER_SUBMIT", "KEY_REVEAL", "REVIEW_DECISION", "DISAGREEMENT_RAISED", "DISAGREEMENT_RESOLVED", "MODERATOR_DECISION", "APPROVAL_SIGNED", "NEW_VERSION_CREATE", "VERSION_SUPERSEDED", "VERSION_RETIRED", "POLICY_PROPOSE", "POLICY_APPROVE", "CONFLICT_UPDATE", "STEP_UP_MFA_SUCCESS", "STEP_UP_MFA_FAILURE", "ORIGINALITY_SERVICE_FAILURE", "REVIEW_COMMENT_READ", "REVIEW_REASSIGN", "QUESTION_REVIEW_START", "QUESTION_APPROVE", "QUESTION_REJECT", "PAPER_GENERATE", "KEY_RELEASE", "CORPUS_IMPORTED", "CORPUS_DISABLED", "CORPUS_INDEX_BUILT", "DRAFT_CHECK_PERFORMED", "DRAFT_CHECK_RATE_LIMITED", "SUBMISSION_BLOCKED_PAST_PAPER", "JUSTIFICATION_SUBMITTED", "AI_PROVIDER_CREATED", "AI_PROVIDER_UPDATED", "AI_PROVIDER_ATTESTED", "AI_KILL_SWITCH_TOGGLED", "AI_REVIEW_COMPLETED", "AI_REVIEW_FAILED", "AI_AUTONOMOUS_APPROVAL", "POLICY_AUTO_APPROVAL", "AI_GENERATION_BATCH_CREATED", "AI_GENERATION_BATCH_COMPLETED", "AI_AUTONOMY_ACKNOWLEDGED", "AI_RETROSPECTIVE_SAMPLED", "AI_EXPOSURE_RECORDED", "AI_TEST_CONNECTION"]>;
     targetType: z.ZodString;
     targetId: z.ZodOptional<z.ZodString>;
     metadata: z.ZodOptional<z.ZodRecord<z.ZodString, z.ZodUnknown>>;
@@ -1052,7 +1052,7 @@ export declare const AuditEventResponseSchema: z.ZodObject<{
     id: string;
     timestamp: string;
     actorId: string | null;
-    action: "DUPLICATE_FLAGGED" | "LOGIN_SUCCESS" | "LOGIN_FAILURE" | "LOGOUT" | "MFA_SETUP" | "MFA_VERIFY" | "MFA_FAILURE" | "USER_CREATE" | "USER_UPDATE" | "USER_DELETE" | "ROLE_CHANGE" | "SYLLABUS_CREATE" | "SYLLABUS_UPDATE" | "SYLLABUS_DELETE" | "QUESTION_CREATE" | "QUESTION_EDIT" | "QUESTION_SUBMIT" | "QUESTION_WITHDRAW" | "QUESTION_READ" | "QUESTION_CONTENT_READ" | "IMPORT_START" | "IMPORT_SUCCESS" | "IMPORT_FAILURE" | "ACCESS_DENIED" | "SCREENING_START" | "SCREENING_COMPLETE" | "DUPLICATE_DISPOSITION" | "REVIEWER_ASSIGNMENT" | "BLIND_ANSWER_SUBMIT" | "KEY_REVEAL" | "REVIEW_DECISION" | "DISAGREEMENT_RAISED" | "DISAGREEMENT_RESOLVED" | "MODERATOR_DECISION" | "APPROVAL_SIGNED" | "NEW_VERSION_CREATE" | "VERSION_SUPERSEDED" | "VERSION_RETIRED" | "POLICY_PROPOSE" | "POLICY_APPROVE" | "CONFLICT_UPDATE" | "STEP_UP_MFA_SUCCESS" | "STEP_UP_MFA_FAILURE" | "ORIGINALITY_SERVICE_FAILURE" | "REVIEW_COMMENT_READ" | "REVIEW_REASSIGN" | "QUESTION_REVIEW_START" | "QUESTION_APPROVE" | "QUESTION_REJECT" | "PAPER_GENERATE" | "KEY_RELEASE" | "CORPUS_IMPORTED" | "CORPUS_DISABLED" | "CORPUS_INDEX_BUILT" | "DRAFT_CHECK_PERFORMED" | "DRAFT_CHECK_RATE_LIMITED" | "SUBMISSION_BLOCKED_PAST_PAPER" | "JUSTIFICATION_SUBMITTED";
+    action: "DUPLICATE_FLAGGED" | "LOGIN_SUCCESS" | "LOGIN_FAILURE" | "LOGOUT" | "MFA_SETUP" | "MFA_VERIFY" | "MFA_FAILURE" | "USER_CREATE" | "USER_UPDATE" | "USER_DELETE" | "ROLE_CHANGE" | "SYLLABUS_CREATE" | "SYLLABUS_UPDATE" | "SYLLABUS_DELETE" | "QUESTION_CREATE" | "QUESTION_EDIT" | "QUESTION_SUBMIT" | "QUESTION_WITHDRAW" | "QUESTION_READ" | "QUESTION_CONTENT_READ" | "IMPORT_START" | "IMPORT_SUCCESS" | "IMPORT_FAILURE" | "ACCESS_DENIED" | "SCREENING_START" | "SCREENING_COMPLETE" | "DUPLICATE_DISPOSITION" | "REVIEWER_ASSIGNMENT" | "BLIND_ANSWER_SUBMIT" | "KEY_REVEAL" | "REVIEW_DECISION" | "DISAGREEMENT_RAISED" | "DISAGREEMENT_RESOLVED" | "MODERATOR_DECISION" | "APPROVAL_SIGNED" | "NEW_VERSION_CREATE" | "VERSION_SUPERSEDED" | "VERSION_RETIRED" | "POLICY_PROPOSE" | "POLICY_APPROVE" | "CONFLICT_UPDATE" | "STEP_UP_MFA_SUCCESS" | "STEP_UP_MFA_FAILURE" | "ORIGINALITY_SERVICE_FAILURE" | "REVIEW_COMMENT_READ" | "REVIEW_REASSIGN" | "QUESTION_REVIEW_START" | "QUESTION_APPROVE" | "QUESTION_REJECT" | "PAPER_GENERATE" | "KEY_RELEASE" | "CORPUS_IMPORTED" | "CORPUS_DISABLED" | "CORPUS_INDEX_BUILT" | "DRAFT_CHECK_PERFORMED" | "DRAFT_CHECK_RATE_LIMITED" | "SUBMISSION_BLOCKED_PAST_PAPER" | "JUSTIFICATION_SUBMITTED" | "AI_PROVIDER_CREATED" | "AI_PROVIDER_UPDATED" | "AI_PROVIDER_ATTESTED" | "AI_KILL_SWITCH_TOGGLED" | "AI_REVIEW_COMPLETED" | "AI_REVIEW_FAILED" | "AI_AUTONOMOUS_APPROVAL" | "POLICY_AUTO_APPROVAL" | "AI_GENERATION_BATCH_CREATED" | "AI_GENERATION_BATCH_COMPLETED" | "AI_AUTONOMY_ACKNOWLEDGED" | "AI_RETROSPECTIVE_SAMPLED" | "AI_EXPOSURE_RECORDED" | "AI_TEST_CONNECTION";
     targetType: string;
     entryHash: string;
     prevHash: string;
@@ -1064,7 +1064,7 @@ export declare const AuditEventResponseSchema: z.ZodObject<{
     id: string;
     timestamp: string;
     actorId: string | null;
-    action: "DUPLICATE_FLAGGED" | "LOGIN_SUCCESS" | "LOGIN_FAILURE" | "LOGOUT" | "MFA_SETUP" | "MFA_VERIFY" | "MFA_FAILURE" | "USER_CREATE" | "USER_UPDATE" | "USER_DELETE" | "ROLE_CHANGE" | "SYLLABUS_CREATE" | "SYLLABUS_UPDATE" | "SYLLABUS_DELETE" | "QUESTION_CREATE" | "QUESTION_EDIT" | "QUESTION_SUBMIT" | "QUESTION_WITHDRAW" | "QUESTION_READ" | "QUESTION_CONTENT_READ" | "IMPORT_START" | "IMPORT_SUCCESS" | "IMPORT_FAILURE" | "ACCESS_DENIED" | "SCREENING_START" | "SCREENING_COMPLETE" | "DUPLICATE_DISPOSITION" | "REVIEWER_ASSIGNMENT" | "BLIND_ANSWER_SUBMIT" | "KEY_REVEAL" | "REVIEW_DECISION" | "DISAGREEMENT_RAISED" | "DISAGREEMENT_RESOLVED" | "MODERATOR_DECISION" | "APPROVAL_SIGNED" | "NEW_VERSION_CREATE" | "VERSION_SUPERSEDED" | "VERSION_RETIRED" | "POLICY_PROPOSE" | "POLICY_APPROVE" | "CONFLICT_UPDATE" | "STEP_UP_MFA_SUCCESS" | "STEP_UP_MFA_FAILURE" | "ORIGINALITY_SERVICE_FAILURE" | "REVIEW_COMMENT_READ" | "REVIEW_REASSIGN" | "QUESTION_REVIEW_START" | "QUESTION_APPROVE" | "QUESTION_REJECT" | "PAPER_GENERATE" | "KEY_RELEASE" | "CORPUS_IMPORTED" | "CORPUS_DISABLED" | "CORPUS_INDEX_BUILT" | "DRAFT_CHECK_PERFORMED" | "DRAFT_CHECK_RATE_LIMITED" | "SUBMISSION_BLOCKED_PAST_PAPER" | "JUSTIFICATION_SUBMITTED";
+    action: "DUPLICATE_FLAGGED" | "LOGIN_SUCCESS" | "LOGIN_FAILURE" | "LOGOUT" | "MFA_SETUP" | "MFA_VERIFY" | "MFA_FAILURE" | "USER_CREATE" | "USER_UPDATE" | "USER_DELETE" | "ROLE_CHANGE" | "SYLLABUS_CREATE" | "SYLLABUS_UPDATE" | "SYLLABUS_DELETE" | "QUESTION_CREATE" | "QUESTION_EDIT" | "QUESTION_SUBMIT" | "QUESTION_WITHDRAW" | "QUESTION_READ" | "QUESTION_CONTENT_READ" | "IMPORT_START" | "IMPORT_SUCCESS" | "IMPORT_FAILURE" | "ACCESS_DENIED" | "SCREENING_START" | "SCREENING_COMPLETE" | "DUPLICATE_DISPOSITION" | "REVIEWER_ASSIGNMENT" | "BLIND_ANSWER_SUBMIT" | "KEY_REVEAL" | "REVIEW_DECISION" | "DISAGREEMENT_RAISED" | "DISAGREEMENT_RESOLVED" | "MODERATOR_DECISION" | "APPROVAL_SIGNED" | "NEW_VERSION_CREATE" | "VERSION_SUPERSEDED" | "VERSION_RETIRED" | "POLICY_PROPOSE" | "POLICY_APPROVE" | "CONFLICT_UPDATE" | "STEP_UP_MFA_SUCCESS" | "STEP_UP_MFA_FAILURE" | "ORIGINALITY_SERVICE_FAILURE" | "REVIEW_COMMENT_READ" | "REVIEW_REASSIGN" | "QUESTION_REVIEW_START" | "QUESTION_APPROVE" | "QUESTION_REJECT" | "PAPER_GENERATE" | "KEY_RELEASE" | "CORPUS_IMPORTED" | "CORPUS_DISABLED" | "CORPUS_INDEX_BUILT" | "DRAFT_CHECK_PERFORMED" | "DRAFT_CHECK_RATE_LIMITED" | "SUBMISSION_BLOCKED_PAST_PAPER" | "JUSTIFICATION_SUBMITTED" | "AI_PROVIDER_CREATED" | "AI_PROVIDER_UPDATED" | "AI_PROVIDER_ATTESTED" | "AI_KILL_SWITCH_TOGGLED" | "AI_REVIEW_COMPLETED" | "AI_REVIEW_FAILED" | "AI_AUTONOMOUS_APPROVAL" | "POLICY_AUTO_APPROVAL" | "AI_GENERATION_BATCH_CREATED" | "AI_GENERATION_BATCH_COMPLETED" | "AI_AUTONOMY_ACKNOWLEDGED" | "AI_RETROSPECTIVE_SAMPLED" | "AI_EXPOSURE_RECORDED" | "AI_TEST_CONNECTION";
     targetType: string;
     entryHash: string;
     prevHash: string;
@@ -1117,7 +1117,7 @@ export declare const AuditVerifyResponseSchema: z.ZodObject<{
 }>;
 export type AuditVerifyResponse = z.infer<typeof AuditVerifyResponseSchema>;
 export declare const AuditFilterSchema: z.ZodObject<{
-    action: z.ZodOptional<z.ZodEnum<["LOGIN_SUCCESS", "LOGIN_FAILURE", "LOGOUT", "MFA_SETUP", "MFA_VERIFY", "MFA_FAILURE", "USER_CREATE", "USER_UPDATE", "USER_DELETE", "ROLE_CHANGE", "SYLLABUS_CREATE", "SYLLABUS_UPDATE", "SYLLABUS_DELETE", "QUESTION_CREATE", "QUESTION_EDIT", "QUESTION_SUBMIT", "QUESTION_WITHDRAW", "QUESTION_READ", "QUESTION_CONTENT_READ", "IMPORT_START", "IMPORT_SUCCESS", "IMPORT_FAILURE", "ACCESS_DENIED", "SCREENING_START", "SCREENING_COMPLETE", "DUPLICATE_FLAGGED", "DUPLICATE_DISPOSITION", "REVIEWER_ASSIGNMENT", "BLIND_ANSWER_SUBMIT", "KEY_REVEAL", "REVIEW_DECISION", "DISAGREEMENT_RAISED", "DISAGREEMENT_RESOLVED", "MODERATOR_DECISION", "APPROVAL_SIGNED", "NEW_VERSION_CREATE", "VERSION_SUPERSEDED", "VERSION_RETIRED", "POLICY_PROPOSE", "POLICY_APPROVE", "CONFLICT_UPDATE", "STEP_UP_MFA_SUCCESS", "STEP_UP_MFA_FAILURE", "ORIGINALITY_SERVICE_FAILURE", "REVIEW_COMMENT_READ", "REVIEW_REASSIGN", "QUESTION_REVIEW_START", "QUESTION_APPROVE", "QUESTION_REJECT", "PAPER_GENERATE", "KEY_RELEASE", "CORPUS_IMPORTED", "CORPUS_DISABLED", "CORPUS_INDEX_BUILT", "DRAFT_CHECK_PERFORMED", "DRAFT_CHECK_RATE_LIMITED", "SUBMISSION_BLOCKED_PAST_PAPER", "JUSTIFICATION_SUBMITTED"]>>;
+    action: z.ZodOptional<z.ZodEnum<["LOGIN_SUCCESS", "LOGIN_FAILURE", "LOGOUT", "MFA_SETUP", "MFA_VERIFY", "MFA_FAILURE", "USER_CREATE", "USER_UPDATE", "USER_DELETE", "ROLE_CHANGE", "SYLLABUS_CREATE", "SYLLABUS_UPDATE", "SYLLABUS_DELETE", "QUESTION_CREATE", "QUESTION_EDIT", "QUESTION_SUBMIT", "QUESTION_WITHDRAW", "QUESTION_READ", "QUESTION_CONTENT_READ", "IMPORT_START", "IMPORT_SUCCESS", "IMPORT_FAILURE", "ACCESS_DENIED", "SCREENING_START", "SCREENING_COMPLETE", "DUPLICATE_FLAGGED", "DUPLICATE_DISPOSITION", "REVIEWER_ASSIGNMENT", "BLIND_ANSWER_SUBMIT", "KEY_REVEAL", "REVIEW_DECISION", "DISAGREEMENT_RAISED", "DISAGREEMENT_RESOLVED", "MODERATOR_DECISION", "APPROVAL_SIGNED", "NEW_VERSION_CREATE", "VERSION_SUPERSEDED", "VERSION_RETIRED", "POLICY_PROPOSE", "POLICY_APPROVE", "CONFLICT_UPDATE", "STEP_UP_MFA_SUCCESS", "STEP_UP_MFA_FAILURE", "ORIGINALITY_SERVICE_FAILURE", "REVIEW_COMMENT_READ", "REVIEW_REASSIGN", "QUESTION_REVIEW_START", "QUESTION_APPROVE", "QUESTION_REJECT", "PAPER_GENERATE", "KEY_RELEASE", "CORPUS_IMPORTED", "CORPUS_DISABLED", "CORPUS_INDEX_BUILT", "DRAFT_CHECK_PERFORMED", "DRAFT_CHECK_RATE_LIMITED", "SUBMISSION_BLOCKED_PAST_PAPER", "JUSTIFICATION_SUBMITTED", "AI_PROVIDER_CREATED", "AI_PROVIDER_UPDATED", "AI_PROVIDER_ATTESTED", "AI_KILL_SWITCH_TOGGLED", "AI_REVIEW_COMPLETED", "AI_REVIEW_FAILED", "AI_AUTONOMOUS_APPROVAL", "POLICY_AUTO_APPROVAL", "AI_GENERATION_BATCH_CREATED", "AI_GENERATION_BATCH_COMPLETED", "AI_AUTONOMY_ACKNOWLEDGED", "AI_RETROSPECTIVE_SAMPLED", "AI_EXPOSURE_RECORDED", "AI_TEST_CONNECTION"]>>;
     actorId: z.ZodOptional<z.ZodString>;
     targetType: z.ZodOptional<z.ZodString>;
     targetId: z.ZodOptional<z.ZodString>;
@@ -1129,14 +1129,14 @@ export declare const AuditFilterSchema: z.ZodObject<{
     page: number;
     limit: number;
     actorId?: string | undefined;
-    action?: "DUPLICATE_FLAGGED" | "LOGIN_SUCCESS" | "LOGIN_FAILURE" | "LOGOUT" | "MFA_SETUP" | "MFA_VERIFY" | "MFA_FAILURE" | "USER_CREATE" | "USER_UPDATE" | "USER_DELETE" | "ROLE_CHANGE" | "SYLLABUS_CREATE" | "SYLLABUS_UPDATE" | "SYLLABUS_DELETE" | "QUESTION_CREATE" | "QUESTION_EDIT" | "QUESTION_SUBMIT" | "QUESTION_WITHDRAW" | "QUESTION_READ" | "QUESTION_CONTENT_READ" | "IMPORT_START" | "IMPORT_SUCCESS" | "IMPORT_FAILURE" | "ACCESS_DENIED" | "SCREENING_START" | "SCREENING_COMPLETE" | "DUPLICATE_DISPOSITION" | "REVIEWER_ASSIGNMENT" | "BLIND_ANSWER_SUBMIT" | "KEY_REVEAL" | "REVIEW_DECISION" | "DISAGREEMENT_RAISED" | "DISAGREEMENT_RESOLVED" | "MODERATOR_DECISION" | "APPROVAL_SIGNED" | "NEW_VERSION_CREATE" | "VERSION_SUPERSEDED" | "VERSION_RETIRED" | "POLICY_PROPOSE" | "POLICY_APPROVE" | "CONFLICT_UPDATE" | "STEP_UP_MFA_SUCCESS" | "STEP_UP_MFA_FAILURE" | "ORIGINALITY_SERVICE_FAILURE" | "REVIEW_COMMENT_READ" | "REVIEW_REASSIGN" | "QUESTION_REVIEW_START" | "QUESTION_APPROVE" | "QUESTION_REJECT" | "PAPER_GENERATE" | "KEY_RELEASE" | "CORPUS_IMPORTED" | "CORPUS_DISABLED" | "CORPUS_INDEX_BUILT" | "DRAFT_CHECK_PERFORMED" | "DRAFT_CHECK_RATE_LIMITED" | "SUBMISSION_BLOCKED_PAST_PAPER" | "JUSTIFICATION_SUBMITTED" | undefined;
+    action?: "DUPLICATE_FLAGGED" | "LOGIN_SUCCESS" | "LOGIN_FAILURE" | "LOGOUT" | "MFA_SETUP" | "MFA_VERIFY" | "MFA_FAILURE" | "USER_CREATE" | "USER_UPDATE" | "USER_DELETE" | "ROLE_CHANGE" | "SYLLABUS_CREATE" | "SYLLABUS_UPDATE" | "SYLLABUS_DELETE" | "QUESTION_CREATE" | "QUESTION_EDIT" | "QUESTION_SUBMIT" | "QUESTION_WITHDRAW" | "QUESTION_READ" | "QUESTION_CONTENT_READ" | "IMPORT_START" | "IMPORT_SUCCESS" | "IMPORT_FAILURE" | "ACCESS_DENIED" | "SCREENING_START" | "SCREENING_COMPLETE" | "DUPLICATE_DISPOSITION" | "REVIEWER_ASSIGNMENT" | "BLIND_ANSWER_SUBMIT" | "KEY_REVEAL" | "REVIEW_DECISION" | "DISAGREEMENT_RAISED" | "DISAGREEMENT_RESOLVED" | "MODERATOR_DECISION" | "APPROVAL_SIGNED" | "NEW_VERSION_CREATE" | "VERSION_SUPERSEDED" | "VERSION_RETIRED" | "POLICY_PROPOSE" | "POLICY_APPROVE" | "CONFLICT_UPDATE" | "STEP_UP_MFA_SUCCESS" | "STEP_UP_MFA_FAILURE" | "ORIGINALITY_SERVICE_FAILURE" | "REVIEW_COMMENT_READ" | "REVIEW_REASSIGN" | "QUESTION_REVIEW_START" | "QUESTION_APPROVE" | "QUESTION_REJECT" | "PAPER_GENERATE" | "KEY_RELEASE" | "CORPUS_IMPORTED" | "CORPUS_DISABLED" | "CORPUS_INDEX_BUILT" | "DRAFT_CHECK_PERFORMED" | "DRAFT_CHECK_RATE_LIMITED" | "SUBMISSION_BLOCKED_PAST_PAPER" | "JUSTIFICATION_SUBMITTED" | "AI_PROVIDER_CREATED" | "AI_PROVIDER_UPDATED" | "AI_PROVIDER_ATTESTED" | "AI_KILL_SWITCH_TOGGLED" | "AI_REVIEW_COMPLETED" | "AI_REVIEW_FAILED" | "AI_AUTONOMOUS_APPROVAL" | "POLICY_AUTO_APPROVAL" | "AI_GENERATION_BATCH_CREATED" | "AI_GENERATION_BATCH_COMPLETED" | "AI_AUTONOMY_ACKNOWLEDGED" | "AI_RETROSPECTIVE_SAMPLED" | "AI_EXPOSURE_RECORDED" | "AI_TEST_CONNECTION" | undefined;
     targetType?: string | undefined;
     targetId?: string | undefined;
     from?: string | undefined;
     to?: string | undefined;
 }, {
     actorId?: string | undefined;
-    action?: "DUPLICATE_FLAGGED" | "LOGIN_SUCCESS" | "LOGIN_FAILURE" | "LOGOUT" | "MFA_SETUP" | "MFA_VERIFY" | "MFA_FAILURE" | "USER_CREATE" | "USER_UPDATE" | "USER_DELETE" | "ROLE_CHANGE" | "SYLLABUS_CREATE" | "SYLLABUS_UPDATE" | "SYLLABUS_DELETE" | "QUESTION_CREATE" | "QUESTION_EDIT" | "QUESTION_SUBMIT" | "QUESTION_WITHDRAW" | "QUESTION_READ" | "QUESTION_CONTENT_READ" | "IMPORT_START" | "IMPORT_SUCCESS" | "IMPORT_FAILURE" | "ACCESS_DENIED" | "SCREENING_START" | "SCREENING_COMPLETE" | "DUPLICATE_DISPOSITION" | "REVIEWER_ASSIGNMENT" | "BLIND_ANSWER_SUBMIT" | "KEY_REVEAL" | "REVIEW_DECISION" | "DISAGREEMENT_RAISED" | "DISAGREEMENT_RESOLVED" | "MODERATOR_DECISION" | "APPROVAL_SIGNED" | "NEW_VERSION_CREATE" | "VERSION_SUPERSEDED" | "VERSION_RETIRED" | "POLICY_PROPOSE" | "POLICY_APPROVE" | "CONFLICT_UPDATE" | "STEP_UP_MFA_SUCCESS" | "STEP_UP_MFA_FAILURE" | "ORIGINALITY_SERVICE_FAILURE" | "REVIEW_COMMENT_READ" | "REVIEW_REASSIGN" | "QUESTION_REVIEW_START" | "QUESTION_APPROVE" | "QUESTION_REJECT" | "PAPER_GENERATE" | "KEY_RELEASE" | "CORPUS_IMPORTED" | "CORPUS_DISABLED" | "CORPUS_INDEX_BUILT" | "DRAFT_CHECK_PERFORMED" | "DRAFT_CHECK_RATE_LIMITED" | "SUBMISSION_BLOCKED_PAST_PAPER" | "JUSTIFICATION_SUBMITTED" | undefined;
+    action?: "DUPLICATE_FLAGGED" | "LOGIN_SUCCESS" | "LOGIN_FAILURE" | "LOGOUT" | "MFA_SETUP" | "MFA_VERIFY" | "MFA_FAILURE" | "USER_CREATE" | "USER_UPDATE" | "USER_DELETE" | "ROLE_CHANGE" | "SYLLABUS_CREATE" | "SYLLABUS_UPDATE" | "SYLLABUS_DELETE" | "QUESTION_CREATE" | "QUESTION_EDIT" | "QUESTION_SUBMIT" | "QUESTION_WITHDRAW" | "QUESTION_READ" | "QUESTION_CONTENT_READ" | "IMPORT_START" | "IMPORT_SUCCESS" | "IMPORT_FAILURE" | "ACCESS_DENIED" | "SCREENING_START" | "SCREENING_COMPLETE" | "DUPLICATE_DISPOSITION" | "REVIEWER_ASSIGNMENT" | "BLIND_ANSWER_SUBMIT" | "KEY_REVEAL" | "REVIEW_DECISION" | "DISAGREEMENT_RAISED" | "DISAGREEMENT_RESOLVED" | "MODERATOR_DECISION" | "APPROVAL_SIGNED" | "NEW_VERSION_CREATE" | "VERSION_SUPERSEDED" | "VERSION_RETIRED" | "POLICY_PROPOSE" | "POLICY_APPROVE" | "CONFLICT_UPDATE" | "STEP_UP_MFA_SUCCESS" | "STEP_UP_MFA_FAILURE" | "ORIGINALITY_SERVICE_FAILURE" | "REVIEW_COMMENT_READ" | "REVIEW_REASSIGN" | "QUESTION_REVIEW_START" | "QUESTION_APPROVE" | "QUESTION_REJECT" | "PAPER_GENERATE" | "KEY_RELEASE" | "CORPUS_IMPORTED" | "CORPUS_DISABLED" | "CORPUS_INDEX_BUILT" | "DRAFT_CHECK_PERFORMED" | "DRAFT_CHECK_RATE_LIMITED" | "SUBMISSION_BLOCKED_PAST_PAPER" | "JUSTIFICATION_SUBMITTED" | "AI_PROVIDER_CREATED" | "AI_PROVIDER_UPDATED" | "AI_PROVIDER_ATTESTED" | "AI_KILL_SWITCH_TOGGLED" | "AI_REVIEW_COMPLETED" | "AI_REVIEW_FAILED" | "AI_AUTONOMOUS_APPROVAL" | "POLICY_AUTO_APPROVAL" | "AI_GENERATION_BATCH_CREATED" | "AI_GENERATION_BATCH_COMPLETED" | "AI_AUTONOMY_ACKNOWLEDGED" | "AI_RETROSPECTIVE_SAMPLED" | "AI_EXPOSURE_RECORDED" | "AI_TEST_CONNECTION" | undefined;
     targetType?: string | undefined;
     targetId?: string | undefined;
     from?: string | undefined;
@@ -1335,7 +1335,21 @@ export declare const ApprovalPolicySchema: z.ZodObject<{
     isActive?: boolean | undefined;
 }>;
 export type ApprovalPolicy = z.infer<typeof ApprovalPolicySchema>;
-export declare const ProposePolicySchema: z.ZodObject<{
+export declare const AiReviewMode: z.ZodEnum<["HUMAN_ONLY", "AI_THEN_HUMAN", "AI_ONLY"]>;
+export type AiReviewMode = z.infer<typeof AiReviewMode>;
+export declare const AiCheckType: z.ZodEnum<["ANSWER_CORRECTNESS", "TOPIC_FIT", "DIFFICULTY_AND_TIME", "CLARITY_AMBIGUITY", "OPTION_QUALITY", "LANGUAGE"]>;
+export type AiCheckType = z.infer<typeof AiCheckType>;
+export declare const ReviewerSeesAiReport: z.ZodEnum<["AFTER_BLIND_ANSWER", "HIDDEN"]>;
+export type ReviewerSeesAiReport = z.infer<typeof ReviewerSeesAiReport>;
+export declare const ModeratorSignoffMode: z.ZodEnum<["ALWAYS", "ON_EXCEPTION"]>;
+export type ModeratorSignoffMode = z.infer<typeof ModeratorSignoffMode>;
+export declare const AiHighFlagAction: z.ZodEnum<["ROUTE_TO_MODERATOR", "RETURN_TO_AUTHOR", "AUTO_REJECT"]>;
+export type AiHighFlagAction = z.infer<typeof AiHighFlagAction>;
+export declare const AiMediumFlagAction: z.ZodEnum<["SHOW_ONLY", "ROUTE_TO_MODERATOR"]>;
+export type AiMediumFlagAction = z.infer<typeof AiMediumFlagAction>;
+export declare const AiFailureBehavior: z.ZodEnum<["HOLD", "FALLBACK_TO_HUMAN", "PROCEED_WITHOUT_AI"]>;
+export type AiFailureBehavior = z.infer<typeof AiFailureBehavior>;
+export declare const ProposePolicySchema: z.ZodEffects<z.ZodObject<{
     examId: z.ZodOptional<z.ZodString>;
     subjectId: z.ZodOptional<z.ZodString>;
     questionType: z.ZodOptional<z.ZodEnum<["MCQ_SINGLE", "MCQ_MULTI", "INTEGER"]>>;
@@ -1351,6 +1365,25 @@ export declare const ProposePolicySchema: z.ZodObject<{
     pastPaperMatchAction: z.ZodDefault<z.ZodEnum<["WARN", "BLOCK_UNLESS_JUSTIFIED", "BLOCK"]>>;
     mediumMatchAction: z.ZodDefault<z.ZodEnum<["WARN", "NONE"]>>;
     treatNumberChangedAsDuplicate: z.ZodDefault<z.ZodBoolean>;
+    spotCheckRate: z.ZodDefault<z.ZodNumber>;
+    aiReviewMode: z.ZodDefault<z.ZodEnum<["HUMAN_ONLY", "AI_THEN_HUMAN", "AI_ONLY"]>>;
+    aiProviderId: z.ZodOptional<z.ZodNullable<z.ZodString>>;
+    reviewModelId: z.ZodOptional<z.ZodNullable<z.ZodString>>;
+    aiChecks: z.ZodDefault<z.ZodArray<z.ZodEnum<["ANSWER_CORRECTNESS", "TOPIC_FIT", "DIFFICULTY_AND_TIME", "CLARITY_AMBIGUITY", "OPTION_QUALITY", "LANGUAGE"]>, "many">>;
+    sendAnswerKeyToProvider: z.ZodDefault<z.ZodBoolean>;
+    reviewerSeesAiReport: z.ZodDefault<z.ZodEnum<["AFTER_BLIND_ANSWER", "HIDDEN"]>>;
+    moderatorSignoffAiReviewed: z.ZodDefault<z.ZodEnum<["ALWAYS", "ON_EXCEPTION"]>>;
+    aiGeneratedHumanReviewers: z.ZodDefault<z.ZodNumber>;
+    moderatorSignoffAiGenerated: z.ZodDefault<z.ZodEnum<["ALWAYS", "ON_EXCEPTION"]>>;
+    requireDistinctReviewModel: z.ZodDefault<z.ZodBoolean>;
+    aiHighFlagAction: z.ZodDefault<z.ZodEnum<["ROUTE_TO_MODERATOR", "RETURN_TO_AUTHOR", "AUTO_REJECT"]>>;
+    aiMediumFlagAction: z.ZodDefault<z.ZodEnum<["SHOW_ONLY", "ROUTE_TO_MODERATOR"]>>;
+    aiRunCount: z.ZodDefault<z.ZodNumber>;
+    aiSpreadToleranceDifficulty: z.ZodDefault<z.ZodNumber>;
+    aiSpreadToleranceTimePercent: z.ZodDefault<z.ZodNumber>;
+    aiFailureBehavior: z.ZodDefault<z.ZodEnum<["HOLD", "FALLBACK_TO_HUMAN", "PROCEED_WITHOUT_AI"]>>;
+    retrospectiveSampleRate: z.ZodDefault<z.ZodNumber>;
+    autonomyAckExpiryDays: z.ZodDefault<z.ZodNumber>;
 }, "strip", z.ZodTypeAny, {
     requiredReviewers: number;
     requireBlindSolve: boolean;
@@ -1364,9 +1397,28 @@ export declare const ProposePolicySchema: z.ZodObject<{
     pastPaperMatchAction: "WARN" | "BLOCK_UNLESS_JUSTIFIED" | "BLOCK";
     mediumMatchAction: "NONE" | "WARN";
     treatNumberChangedAsDuplicate: boolean;
+    spotCheckRate: number;
+    aiReviewMode: "HUMAN_ONLY" | "AI_THEN_HUMAN" | "AI_ONLY";
+    aiChecks: ("ANSWER_CORRECTNESS" | "TOPIC_FIT" | "DIFFICULTY_AND_TIME" | "CLARITY_AMBIGUITY" | "OPTION_QUALITY" | "LANGUAGE")[];
+    sendAnswerKeyToProvider: boolean;
+    reviewerSeesAiReport: "AFTER_BLIND_ANSWER" | "HIDDEN";
+    moderatorSignoffAiReviewed: "ALWAYS" | "ON_EXCEPTION";
+    aiGeneratedHumanReviewers: number;
+    moderatorSignoffAiGenerated: "ALWAYS" | "ON_EXCEPTION";
+    requireDistinctReviewModel: boolean;
+    aiHighFlagAction: "ROUTE_TO_MODERATOR" | "RETURN_TO_AUTHOR" | "AUTO_REJECT";
+    aiMediumFlagAction: "ROUTE_TO_MODERATOR" | "SHOW_ONLY";
+    aiRunCount: number;
+    aiSpreadToleranceDifficulty: number;
+    aiSpreadToleranceTimePercent: number;
+    aiFailureBehavior: "HOLD" | "FALLBACK_TO_HUMAN" | "PROCEED_WITHOUT_AI";
+    retrospectiveSampleRate: number;
+    autonomyAckExpiryDays: number;
     examId?: string | undefined;
     subjectId?: string | undefined;
     questionType?: "MCQ_SINGLE" | "MCQ_MULTI" | "INTEGER" | undefined;
+    aiProviderId?: string | null | undefined;
+    reviewModelId?: string | null | undefined;
 }, {
     examId?: string | undefined;
     subjectId?: string | undefined;
@@ -1383,6 +1435,95 @@ export declare const ProposePolicySchema: z.ZodObject<{
     pastPaperMatchAction?: "WARN" | "BLOCK_UNLESS_JUSTIFIED" | "BLOCK" | undefined;
     mediumMatchAction?: "NONE" | "WARN" | undefined;
     treatNumberChangedAsDuplicate?: boolean | undefined;
+    spotCheckRate?: number | undefined;
+    aiReviewMode?: "HUMAN_ONLY" | "AI_THEN_HUMAN" | "AI_ONLY" | undefined;
+    aiProviderId?: string | null | undefined;
+    reviewModelId?: string | null | undefined;
+    aiChecks?: ("ANSWER_CORRECTNESS" | "TOPIC_FIT" | "DIFFICULTY_AND_TIME" | "CLARITY_AMBIGUITY" | "OPTION_QUALITY" | "LANGUAGE")[] | undefined;
+    sendAnswerKeyToProvider?: boolean | undefined;
+    reviewerSeesAiReport?: "AFTER_BLIND_ANSWER" | "HIDDEN" | undefined;
+    moderatorSignoffAiReviewed?: "ALWAYS" | "ON_EXCEPTION" | undefined;
+    aiGeneratedHumanReviewers?: number | undefined;
+    moderatorSignoffAiGenerated?: "ALWAYS" | "ON_EXCEPTION" | undefined;
+    requireDistinctReviewModel?: boolean | undefined;
+    aiHighFlagAction?: "ROUTE_TO_MODERATOR" | "RETURN_TO_AUTHOR" | "AUTO_REJECT" | undefined;
+    aiMediumFlagAction?: "ROUTE_TO_MODERATOR" | "SHOW_ONLY" | undefined;
+    aiRunCount?: number | undefined;
+    aiSpreadToleranceDifficulty?: number | undefined;
+    aiSpreadToleranceTimePercent?: number | undefined;
+    aiFailureBehavior?: "HOLD" | "FALLBACK_TO_HUMAN" | "PROCEED_WITHOUT_AI" | undefined;
+    retrospectiveSampleRate?: number | undefined;
+    autonomyAckExpiryDays?: number | undefined;
+}>, {
+    requiredReviewers: number;
+    requireBlindSolve: boolean;
+    requireModerator: boolean;
+    requireLanguageReview: boolean;
+    maxReviewDays: number;
+    difficultyTolerance: number;
+    exactMatchThreshold: number;
+    highSimilarityThreshold: number;
+    mediumSimilarityThreshold: number;
+    pastPaperMatchAction: "WARN" | "BLOCK_UNLESS_JUSTIFIED" | "BLOCK";
+    mediumMatchAction: "NONE" | "WARN";
+    treatNumberChangedAsDuplicate: boolean;
+    spotCheckRate: number;
+    aiReviewMode: "HUMAN_ONLY" | "AI_THEN_HUMAN" | "AI_ONLY";
+    aiChecks: ("ANSWER_CORRECTNESS" | "TOPIC_FIT" | "DIFFICULTY_AND_TIME" | "CLARITY_AMBIGUITY" | "OPTION_QUALITY" | "LANGUAGE")[];
+    sendAnswerKeyToProvider: boolean;
+    reviewerSeesAiReport: "AFTER_BLIND_ANSWER" | "HIDDEN";
+    moderatorSignoffAiReviewed: "ALWAYS" | "ON_EXCEPTION";
+    aiGeneratedHumanReviewers: number;
+    moderatorSignoffAiGenerated: "ALWAYS" | "ON_EXCEPTION";
+    requireDistinctReviewModel: boolean;
+    aiHighFlagAction: "ROUTE_TO_MODERATOR" | "RETURN_TO_AUTHOR" | "AUTO_REJECT";
+    aiMediumFlagAction: "ROUTE_TO_MODERATOR" | "SHOW_ONLY";
+    aiRunCount: number;
+    aiSpreadToleranceDifficulty: number;
+    aiSpreadToleranceTimePercent: number;
+    aiFailureBehavior: "HOLD" | "FALLBACK_TO_HUMAN" | "PROCEED_WITHOUT_AI";
+    retrospectiveSampleRate: number;
+    autonomyAckExpiryDays: number;
+    examId?: string | undefined;
+    subjectId?: string | undefined;
+    questionType?: "MCQ_SINGLE" | "MCQ_MULTI" | "INTEGER" | undefined;
+    aiProviderId?: string | null | undefined;
+    reviewModelId?: string | null | undefined;
+}, {
+    examId?: string | undefined;
+    subjectId?: string | undefined;
+    questionType?: "MCQ_SINGLE" | "MCQ_MULTI" | "INTEGER" | undefined;
+    requiredReviewers?: number | undefined;
+    requireBlindSolve?: boolean | undefined;
+    requireModerator?: boolean | undefined;
+    requireLanguageReview?: boolean | undefined;
+    maxReviewDays?: number | undefined;
+    difficultyTolerance?: number | undefined;
+    exactMatchThreshold?: number | undefined;
+    highSimilarityThreshold?: number | undefined;
+    mediumSimilarityThreshold?: number | undefined;
+    pastPaperMatchAction?: "WARN" | "BLOCK_UNLESS_JUSTIFIED" | "BLOCK" | undefined;
+    mediumMatchAction?: "NONE" | "WARN" | undefined;
+    treatNumberChangedAsDuplicate?: boolean | undefined;
+    spotCheckRate?: number | undefined;
+    aiReviewMode?: "HUMAN_ONLY" | "AI_THEN_HUMAN" | "AI_ONLY" | undefined;
+    aiProviderId?: string | null | undefined;
+    reviewModelId?: string | null | undefined;
+    aiChecks?: ("ANSWER_CORRECTNESS" | "TOPIC_FIT" | "DIFFICULTY_AND_TIME" | "CLARITY_AMBIGUITY" | "OPTION_QUALITY" | "LANGUAGE")[] | undefined;
+    sendAnswerKeyToProvider?: boolean | undefined;
+    reviewerSeesAiReport?: "AFTER_BLIND_ANSWER" | "HIDDEN" | undefined;
+    moderatorSignoffAiReviewed?: "ALWAYS" | "ON_EXCEPTION" | undefined;
+    aiGeneratedHumanReviewers?: number | undefined;
+    moderatorSignoffAiGenerated?: "ALWAYS" | "ON_EXCEPTION" | undefined;
+    requireDistinctReviewModel?: boolean | undefined;
+    aiHighFlagAction?: "ROUTE_TO_MODERATOR" | "RETURN_TO_AUTHOR" | "AUTO_REJECT" | undefined;
+    aiMediumFlagAction?: "ROUTE_TO_MODERATOR" | "SHOW_ONLY" | undefined;
+    aiRunCount?: number | undefined;
+    aiSpreadToleranceDifficulty?: number | undefined;
+    aiSpreadToleranceTimePercent?: number | undefined;
+    aiFailureBehavior?: "HOLD" | "FALLBACK_TO_HUMAN" | "PROCEED_WITHOUT_AI" | undefined;
+    retrospectiveSampleRate?: number | undefined;
+    autonomyAckExpiryDays?: number | undefined;
 }>;
 export type ProposePolicyInput = z.infer<typeof ProposePolicySchema>;
 export declare const ApprovePolicySchema: z.ZodObject<{
@@ -2631,4 +2772,127 @@ export declare const SubmitJustificationSchema: z.ZodObject<{
     } | undefined;
 }>;
 export type SubmitJustificationInput = z.infer<typeof SubmitJustificationSchema>;
+export declare const AiProviderType: z.ZodEnum<["MOCK", "LOCAL", "HOSTED"]>;
+export type AiProviderType = z.infer<typeof AiProviderType>;
+export declare const CreateAiProviderSchema: z.ZodObject<{
+    name: z.ZodString;
+    providerType: z.ZodEnum<["MOCK", "LOCAL", "HOSTED"]>;
+    baseUrl: z.ZodOptional<z.ZodString>;
+    modelId: z.ZodString;
+    modelVersion: z.ZodString;
+    apiKeyRef: z.ZodOptional<z.ZodString>;
+}, "strip", z.ZodTypeAny, {
+    name: string;
+    providerType: "MOCK" | "LOCAL" | "HOSTED";
+    modelId: string;
+    modelVersion: string;
+    baseUrl?: string | undefined;
+    apiKeyRef?: string | undefined;
+}, {
+    name: string;
+    providerType: "MOCK" | "LOCAL" | "HOSTED";
+    modelId: string;
+    modelVersion: string;
+    baseUrl?: string | undefined;
+    apiKeyRef?: string | undefined;
+}>;
+export type CreateAiProviderInput = z.infer<typeof CreateAiProviderSchema>;
+export declare const AttestAiProviderSchema: z.ZodObject<{
+    providerId: z.ZodString;
+    dataLocationNote: z.ZodString;
+    retentionTermsReference: z.ZodString;
+    retentionTermsLink: z.ZodOptional<z.ZodString>;
+    noTrainingAttested: z.ZodBoolean;
+    zeroRetentionAttested: z.ZodBoolean;
+    expiryDays: z.ZodDefault<z.ZodNumber>;
+    totpToken: z.ZodString;
+}, "strip", z.ZodTypeAny, {
+    totpToken: string;
+    providerId: string;
+    dataLocationNote: string;
+    retentionTermsReference: string;
+    noTrainingAttested: boolean;
+    zeroRetentionAttested: boolean;
+    expiryDays: number;
+    retentionTermsLink?: string | undefined;
+}, {
+    totpToken: string;
+    providerId: string;
+    dataLocationNote: string;
+    retentionTermsReference: string;
+    noTrainingAttested: boolean;
+    zeroRetentionAttested: boolean;
+    retentionTermsLink?: string | undefined;
+    expiryDays?: number | undefined;
+}>;
+export type AttestAiProviderInput = z.infer<typeof AttestAiProviderSchema>;
+export declare const ToggleKillSwitchSchema: z.ZodObject<{
+    examId: z.ZodOptional<z.ZodString>;
+    isActive: z.ZodBoolean;
+    reason: z.ZodString;
+    totpToken: z.ZodString;
+}, "strip", z.ZodTypeAny, {
+    isActive: boolean;
+    totpToken: string;
+    reason: string;
+    examId?: string | undefined;
+}, {
+    isActive: boolean;
+    totpToken: string;
+    reason: string;
+    examId?: string | undefined;
+}>;
+export type ToggleKillSwitchInput = z.infer<typeof ToggleKillSwitchSchema>;
+export declare const CreateAiGenerationBatchSchema: z.ZodObject<{
+    examId: z.ZodString;
+    subjectId: z.ZodString;
+    topicId: z.ZodOptional<z.ZodString>;
+    questionType: z.ZodEnum<["MCQ_SINGLE", "MCQ_MULTI", "INTEGER"]>;
+    targetDifficulty: z.ZodDefault<z.ZodNumber>;
+    cognitiveLevel: z.ZodDefault<z.ZodEnum<["REMEMBER", "UNDERSTAND", "APPLY", "ANALYZE", "EVALUATE", "CREATE"]>>;
+    language: z.ZodDefault<z.ZodEnum<["EN", "HI", "BILINGUAL"]>>;
+    count: z.ZodDefault<z.ZodNumber>;
+    providerId: z.ZodString;
+    reviewProviderId: z.ZodOptional<z.ZodString>;
+    seedConcept: z.ZodOptional<z.ZodString>;
+}, "strip", z.ZodTypeAny, {
+    examId: string;
+    subjectId: string;
+    language: "EN" | "HI" | "BILINGUAL";
+    cognitiveLevel: "REMEMBER" | "UNDERSTAND" | "APPLY" | "ANALYZE" | "EVALUATE" | "CREATE";
+    count: number;
+    questionType: "MCQ_SINGLE" | "MCQ_MULTI" | "INTEGER";
+    providerId: string;
+    targetDifficulty: number;
+    topicId?: string | undefined;
+    reviewProviderId?: string | undefined;
+    seedConcept?: string | undefined;
+}, {
+    examId: string;
+    subjectId: string;
+    questionType: "MCQ_SINGLE" | "MCQ_MULTI" | "INTEGER";
+    providerId: string;
+    topicId?: string | undefined;
+    language?: "EN" | "HI" | "BILINGUAL" | undefined;
+    cognitiveLevel?: "REMEMBER" | "UNDERSTAND" | "APPLY" | "ANALYZE" | "EVALUATE" | "CREATE" | undefined;
+    count?: number | undefined;
+    targetDifficulty?: number | undefined;
+    reviewProviderId?: string | undefined;
+    seedConcept?: string | undefined;
+}>;
+export type CreateAiGenerationBatchInput = z.infer<typeof CreateAiGenerationBatchSchema>;
+export declare const AutonomyAckSchema: z.ZodObject<{
+    examId: z.ZodOptional<z.ZodString>;
+    policyId: z.ZodString;
+    totpToken: z.ZodString;
+}, "strip", z.ZodTypeAny, {
+    policyId: string;
+    totpToken: string;
+    examId?: string | undefined;
+}, {
+    policyId: string;
+    totpToken: string;
+    examId?: string | undefined;
+}>;
+export type AutonomyAckInput = z.infer<typeof AutonomyAckSchema>;
 //# sourceMappingURL=schemas.d.ts.map

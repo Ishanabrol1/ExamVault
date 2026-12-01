@@ -22,6 +22,7 @@ import { BlueprintsModule } from './blueprints/blueprints.module';
 import { CustodiansModule } from './custodians/custodians.module';
 import { GenerationModule } from './generation/generation.module';
 import { ReleaseModule } from './release/release.module';
+import { AiModule } from './ai/ai.module';
 import { HealthController } from './health.controller';
 
 @Module({
@@ -57,6 +58,7 @@ import { HealthController } from './health.controller';
     CustodiansModule,
     GenerationModule,
     ReleaseModule,
+    AiModule,
   ],
   controllers: [HealthController],
   providers: [

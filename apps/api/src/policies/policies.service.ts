@@ -74,6 +74,42 @@ export class PoliciesService {
       throw new ForbiddenException('Only administrators can propose approval policies');
     }
 
+    // Validate AI policy invariants (section 4.1)
+    const aiReviewMode = (input as any).aiReviewMode ?? 'HUMAN_ONLY';
+    const aiFailureBehavior = (input as any).aiFailureBehavior ?? 'HOLD';
+    if (aiFailureBehavior === 'PROCEED_WITHOUT_AI' && aiReviewMode !== 'AI_THEN_HUMAN') {
+      throw new BadRequestException(
+        'PROCEED_WITHOUT_AI is only valid when aiReviewMode is AI_THEN_HUMAN',
+      );
+    }
+    if (aiReviewMode !== 'AI_ONLY' && (input.requiredReviewers ?? 2) < 1) {
+      throw new BadRequestException(
+        'requiredReviewers must be at least 1 unless aiReviewMode is AI_ONLY',
+      );
+    }
+    const sendAnswerKeyToProvider = (input as any).sendAnswerKeyToProvider ?? false;
+    const aiProviderId = (input as any).aiProviderId ?? null;
+    if (sendAnswerKeyToProvider && aiProviderId) {
+      const provider = await this.prisma.aiProviderConfig.findUnique({
+        where: { id: aiProviderId },
+        include: { dataPolicies: { where: { isRevoked: false }, orderBy: { createdAt: 'desc' }, take: 1 } },
+      });
+      if (provider && provider.providerType === 'HOSTED') {
+        const att = provider.dataPolicies[0];
+        if (
+          !att ||
+          !att.attestedAt ||
+          !att.noTrainingAttested ||
+          !att.zeroRetentionAttested ||
+          att.expiresAt < new Date()
+        ) {
+          throw new BadRequestException(
+            'sendAnswerKeyToProvider=true for a HOSTED provider requires an unexpired dual-admin data-handling attestation with both flags true',
+          );
+        }
+      }
+    }
+
     // Determine current version number for this scope
     const existingPolicies = await this.prisma.approvalPolicy.findMany({
       where: {
@@ -105,6 +141,32 @@ export class PoliciesService {
         pastPaperMatchAction: (input as any).pastPaperMatchAction ?? 'BLOCK_UNLESS_JUSTIFIED',
         mediumMatchAction: (input as any).mediumMatchAction ?? 'WARN',
         treatNumberChangedAsDuplicate: (input as any).treatNumberChangedAsDuplicate ?? true,
+        spotCheckRate: (input as any).spotCheckRate ?? 10,
+        aiReviewMode,
+        aiProviderId,
+        reviewModelId: (input as any).reviewModelId ?? null,
+        aiChecks: (input as any).aiChecks ?? [
+          'ANSWER_CORRECTNESS',
+          'TOPIC_FIT',
+          'DIFFICULTY_AND_TIME',
+          'CLARITY_AMBIGUITY',
+          'OPTION_QUALITY',
+          'LANGUAGE',
+        ],
+        sendAnswerKeyToProvider,
+        reviewerSeesAiReport: (input as any).reviewerSeesAiReport ?? 'AFTER_BLIND_ANSWER',
+        moderatorSignoffAiReviewed: (input as any).moderatorSignoffAiReviewed ?? 'ON_EXCEPTION',
+        aiGeneratedHumanReviewers: (input as any).aiGeneratedHumanReviewers ?? 2,
+        moderatorSignoffAiGenerated: (input as any).moderatorSignoffAiGenerated ?? 'ON_EXCEPTION',
+        requireDistinctReviewModel: (input as any).requireDistinctReviewModel ?? true,
+        aiHighFlagAction: (input as any).aiHighFlagAction ?? 'ROUTE_TO_MODERATOR',
+        aiMediumFlagAction: (input as any).aiMediumFlagAction ?? 'SHOW_ONLY',
+        aiRunCount: (input as any).aiRunCount ?? 3,
+        aiSpreadToleranceDifficulty: (input as any).aiSpreadToleranceDifficulty ?? 25,
+        aiSpreadToleranceTimePercent: (input as any).aiSpreadToleranceTimePercent ?? 30,
+        aiFailureBehavior,
+        retrospectiveSampleRate: (input as any).retrospectiveSampleRate ?? 10,
+        autonomyAckExpiryDays: (input as any).autonomyAckExpiryDays ?? 90,
         proposedById: proposerId,
         approvedById: null,
         isActive: false, // Inactive until dual-admin approved

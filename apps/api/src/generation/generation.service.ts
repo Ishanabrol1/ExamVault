@@ -339,6 +339,7 @@ export class GenerationService {
     blueprintVersionId: string;
     custodianGroupId: string;
     setsCount: number;
+    setMode?: 'SHUFFLED_SAME' | 'DIFFERENT_PER_SET';
     exportProfile?: string;
     generateNotBefore: Date;
     generateNotAfter: Date;
@@ -352,6 +353,7 @@ export class GenerationService {
       blueprintVersionId,
       custodianGroupId,
       setsCount,
+      setMode = 'SHUFFLED_SAME',
       exportProfile = 'GENERIC_CSV',
       generateNotBefore,
       generateNotAfter,
@@ -360,6 +362,10 @@ export class GenerationService {
       downloadRetentionMinutes = 720,
       proposerId,
     } = input;
+
+    if (setMode !== 'SHUFFLED_SAME' && setMode !== 'DIFFERENT_PER_SET') {
+      throw new BadRequestException('Invalid setMode: must be SHUFFLED_SAME or DIFFERENT_PER_SET');
+    }
 
     // Validate time windows: generate_not_before <= generate_not_after <= release_not_before < answer_key_not_before
     const tGnb = new Date(generateNotBefore).getTime();
@@ -414,6 +420,7 @@ export class GenerationService {
       blueprintVersionHash: bpVersion.versionHash,
       custodianGroupId: effectiveCustodianGroupId,
       setsCount,
+      setMode,
       exportProfile,
       generateNotBefore: new Date(tGnb).toISOString(),
       generateNotAfter: new Date(tGna).toISOString(),
@@ -430,6 +437,7 @@ export class GenerationService {
         custodianGroupId: effectiveCustodianGroupId,
         proposerId,
         setsCount,
+        setMode,
         exportProfile,
         generateNotBefore: new Date(tGnb),
         generateNotAfter: new Date(tGna),
@@ -438,7 +446,7 @@ export class GenerationService {
         downloadRetentionMinutes,
         requestHash,
         status: 'REQUESTED',
-      },
+      } as any,
     });
 
     await this.audit.log({
@@ -689,54 +697,103 @@ export class GenerationService {
     const saltHex = saltBytes.toString('hex');
     const seedCommit = crypto.createHash('sha256').update(seedBytes).update(saltBytes).digest('hex');
 
-    // 3. Selection via Python microservice or local solver
+    // 3. Selection via Python microservice or local solver (supports SHUFFLED_SAME and DIFFERENT_PER_SET)
+    const setCodes = ['A', 'B', 'C', 'D'].slice(0, request.setsCount);
+    const setMode = ((request as any).setMode as string) || 'SHUFFLED_SAME';
+    const setSelectionMap = new Map<string, string[]>();
     let selectedVersionIds: string[] = [];
     let solverStatus = 'OPTIMAL';
     let solverStats: any = {};
+    let lastValidation: any = null;
 
-    try {
-      const response = await fetch(this.getPaperSelectorUrl('select'), {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({
-          blueprint,
-          candidates,
-          seed: seedHex,
-          recentPaperHandles: [],
-        }),
-      });
-
-      if (!response.ok) {
-        throw new Error(`Selector HTTP ${response.status}`);
-      }
-      const result: any = await response.json();
-      solverStatus = result.status;
-      selectedVersionIds = result.selectedVersionIds || [];
-      solverStats = result.stats || {};
-
-      if (solverStatus === 'INFEASIBLE') {
-        await this.prisma.paper.update({
-          where: { id: paper.id },
-          data: {
-            status: 'FAILED_INFEASIBLE',
-            failureReason: JSON.stringify(result.diagnostics),
-          },
+    const selectOneSet = async (pool: any[], setSeedHex: string): Promise<string[]> => {
+      try {
+        const response = await fetch(this.getPaperSelectorUrl('select'), {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({
+            blueprint,
+            candidates: pool,
+            seed: setSeedHex,
+            recentPaperHandles: [],
+          }),
         });
-        throw new BadRequestException(`Paper generation infeasible: ${result.diagnostics?.message}`);
+        if (!response.ok) {
+          throw new Error(`Selector HTTP ${response.status}`);
+        }
+        const result: any = await response.json();
+        solverStatus = result.status;
+        solverStats = result.stats || {};
+        if (solverStatus === 'INFEASIBLE') {
+          await this.prisma.paper.update({
+            where: { id: paper.id },
+            data: {
+              status: 'FAILED_INFEASIBLE',
+              failureReason: JSON.stringify(result.diagnostics),
+            },
+          });
+          throw new BadRequestException(`Paper generation infeasible: ${result.diagnostics?.message}`);
+        }
+        return result.selectedVersionIds || [];
+      } catch (err: any) {
+        if (err instanceof BadRequestException) throw err;
+        this.logger.warn(`Paper-selector microservice unreachable (${err.message}). Using integrated solver engine.`);
+        const solverResult = this.solveLocally(blueprint, pool, setSeedHex);
+        if (!solverResult.success) {
+          await this.prisma.paper.update({
+            where: { id: paper.id },
+            data: { status: 'FAILED_INFEASIBLE', failureReason: solverResult.message },
+          });
+          throw new BadRequestException(`Paper generation infeasible: ${solverResult.message}`);
+        }
+        solverStats = solverResult.stats;
+        return solverResult.selectedIds;
       }
-    } catch (err: any) {
-      // Local fallback / direct selection solver if microservice not directly available
-      this.logger.warn(`Paper-selector microservice unreachable (${err.message}). Using integrated solver engine.`);
-      const solverResult = this.solveLocally(blueprint, candidates, seedHex);
-      if (!solverResult.success) {
-        await this.prisma.paper.update({
-          where: { id: paper.id },
-          data: { status: 'FAILED_INFEASIBLE', failureReason: solverResult.message },
-        });
-        throw new BadRequestException(`Paper generation infeasible: ${solverResult.message}`);
+    };
+
+    if (setMode === 'DIFFERENT_PER_SET') {
+      const usedVersionIds = new Set<string>();
+      const usedQuestionIds = new Set<string>();
+      const usedExclGroups = new Set<string>();
+
+      for (const setCode of setCodes) {
+        const availablePool = candidates.filter(
+          (c) =>
+            !usedVersionIds.has(c.version_id) &&
+            !usedQuestionIds.has(c.question_id) &&
+            (!c.exclusion_group_id || !usedExclGroups.has(c.exclusion_group_id)),
+        );
+        const setSeed = crypto.createHash('sha256').update(`${seedHex}:${setCode}`).digest('hex');
+        const setIds = await selectOneSet(availablePool, setSeed);
+
+        const setValidation = validatePaper(blueprint, setIds, candidates);
+        if (!setValidation.valid) {
+          await this.prisma.paper.update({
+            where: { id: paper.id },
+            data: { status: 'FAILED_VALIDATION', failureReason: setValidation.errors.join('; ') },
+          });
+          throw new BadRequestException(
+            `Independent validation failed for Set ${setCode}: ${setValidation.errors.join('; ')}`,
+          );
+        }
+        lastValidation = setValidation;
+        setSelectionMap.set(setCode, setIds);
+
+        for (const id of setIds) {
+          usedVersionIds.add(id);
+          const meta = candidates.find((c) => c.version_id === id);
+          if (meta) {
+            usedQuestionIds.add(meta.question_id);
+            if (meta.exclusion_group_id) usedExclGroups.add(meta.exclusion_group_id);
+          }
+        }
       }
-      selectedVersionIds = solverResult.selectedIds;
-      solverStats = solverResult.stats;
+      selectedVersionIds = Array.from(usedVersionIds);
+    } else {
+      selectedVersionIds = await selectOneSet(candidates, seedHex);
+      for (const setCode of setCodes) {
+        setSelectionMap.set(setCode, selectedVersionIds);
+      }
     }
 
     await this.audit.log({
@@ -748,12 +805,16 @@ export class GenerationService {
         seedCommit,
         solverStatus,
         snapshotHash,
+        setMode,
         selectedCount: selectedVersionIds.length,
       },
     });
 
     // 4. Independent TypeScript Validation (Section 8)
-    const validation = validatePaper(blueprint, selectedVersionIds, candidates);
+    const validation =
+      setMode === 'DIFFERENT_PER_SET' && lastValidation
+        ? lastValidation
+        : validatePaper(blueprint, selectedVersionIds, candidates);
     if (!validation.valid) {
       await this.prisma.paper.update({
         where: { id: paper.id },
@@ -789,7 +850,6 @@ export class GenerationService {
       crypto.createHmac('sha256', K_paper).update(versionId).digest('hex').substring(0, 16);
 
     // 6. Assemble CSV Packages (In RAM)
-    const setCodes = ['A', 'B', 'C', 'D'].slice(0, request.setsCount);
     const plaintextFiles: { name: string; content: string; sha256: string; size: number }[] = [];
 
     // Decrypt question content
@@ -830,7 +890,8 @@ export class GenerationService {
     // Assemble per-set CSVs
     for (const setCode of setCodes) {
       // Deterministic permutation per set
-      const setPermutation = [...selectedVersionIds].sort((a, b) => {
+      const setBaseIds = setSelectionMap.get(setCode) || selectedVersionIds;
+      const setPermutation = [...setBaseIds].sort((a, b) => {
         const hashA = crypto.createHmac('sha256', seedBytes).update(`${setCode}:${a}`).digest('hex');
         const hashB = crypto.createHmac('sha256', seedBytes).update(`${setCode}:${b}`).digest('hex');
         return hashA.localeCompare(hashB);
@@ -880,7 +941,8 @@ export class GenerationService {
     // Assemble Answer Key CSV
     const answerKeyRows: AnswerKeyCsvRow[] = [];
     for (const setCode of setCodes) {
-      const setPermutation = [...selectedVersionIds].sort((a, b) => {
+      const setBaseIds = setSelectionMap.get(setCode) || selectedVersionIds;
+      const setPermutation = [...setBaseIds].sort((a, b) => {
         const hashA = crypto.createHmac('sha256', seedBytes).update(`${setCode}:${a}`).digest('hex');
         const hashB = crypto.createHmac('sha256', seedBytes).update(`${setCode}:${b}`).digest('hex');
         return hashA.localeCompare(hashB);

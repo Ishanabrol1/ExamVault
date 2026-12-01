@@ -1,10 +1,10 @@
 "use strict";
 Object.defineProperty(exports, "__esModule", { value: true });
-exports.DifficultyResolutionAction = exports.RetireQuestionSchema = exports.ReassignReviewerSchema = exports.ModeratorDecisionSchema = exports.DuplicateDispositionSchema = exports.ReviewSubmitSchema = exports.ReviewChecklistSchema = exports.BlindAnswerSubmitSchema = exports.QuickConfigurePolicySchema = exports.ApprovePolicySchema = exports.ProposePolicySchema = exports.ApprovalPolicySchema = exports.ApiResponseSchema = exports.PaginatedResponseSchema = exports.PaginationSchema = exports.BankStatisticsSchema = exports.AuditFilterSchema = exports.AuditVerifyResponseSchema = exports.AuditEventResponseSchema = exports.CsvImportResultSchema = exports.CsvImportRowSchema = exports.QuestionVersionResponseSchema = exports.QuestionFullResponseSchema = exports.QuestionMetadataResponseSchema = exports.UpdateQuestionSchema = exports.CreateQuestionSchema = exports.QuestionMetadataSchema = exports.AnswerKeySchema = exports.QuestionContentSchema = exports.QuestionOptionSchema = exports.CreateSubtopicSchema = exports.CreateTopicSchema = exports.CreateSubjectSchema = exports.CreateExamSchema = exports.UserResponseSchema = exports.MfaVerifySchema = exports.LoginSchema = exports.UpdateUserSchema = exports.CreateUserSchema = exports.AuditAction = exports.Language = exports.CognitiveLevel = exports.RetirementReason = exports.OriginalitySourceType = exports.OriginalityRiskLevel = exports.ReviewDecision = exports.DuplicateDisposition = exports.QuestionStatus = exports.QuestionType = exports.UserRole = void 0;
-exports.SubmitJustificationSchema = exports.DraftCheckResponseSchema = exports.DraftMatchSchema = exports.PastPaperCitationSchema = exports.MatchTypeEnum = exports.DraftCheckRequestSchema = exports.DuplicateHandlingSchema = exports.DisablePaperCorpusSchema = exports.CreatePaperCorpusSchema = exports.PaperCorpusValidationResultSchema = exports.PaperCorpusRowErrorSchema = exports.PaperCorpusJsonFileSchema = exports.PaperCorpusQuestionRowSchema = exports.PaperCorpusQuestionTypeEnum = exports.EligibleQuestionSchema = exports.ApprovalVerificationResponseSchema = exports.ApprovalRecordSchema = exports.CorpusImportSchema = exports.ConflictDeclarationSchema = exports.CreateNewVersionSchema = exports.ResolveDifficultyConflictSchema = void 0;
+exports.BlindAnswerSubmitSchema = exports.QuickConfigurePolicySchema = exports.ApprovePolicySchema = exports.ProposePolicySchema = exports.AiFailureBehavior = exports.AiMediumFlagAction = exports.AiHighFlagAction = exports.ModeratorSignoffMode = exports.ReviewerSeesAiReport = exports.AiCheckType = exports.AiReviewMode = exports.ApprovalPolicySchema = exports.ApiResponseSchema = exports.PaginatedResponseSchema = exports.PaginationSchema = exports.BankStatisticsSchema = exports.AuditFilterSchema = exports.AuditVerifyResponseSchema = exports.AuditEventResponseSchema = exports.CsvImportResultSchema = exports.CsvImportRowSchema = exports.QuestionVersionResponseSchema = exports.QuestionFullResponseSchema = exports.QuestionMetadataResponseSchema = exports.UpdateQuestionSchema = exports.CreateQuestionSchema = exports.QuestionMetadataSchema = exports.AnswerKeySchema = exports.QuestionContentSchema = exports.QuestionOptionSchema = exports.CreateSubtopicSchema = exports.CreateTopicSchema = exports.CreateSubjectSchema = exports.CreateExamSchema = exports.UserResponseSchema = exports.MfaVerifySchema = exports.LoginSchema = exports.UpdateUserSchema = exports.CreateUserSchema = exports.AuditAction = exports.Language = exports.CognitiveLevel = exports.RetirementReason = exports.OriginalitySourceType = exports.OriginalityRiskLevel = exports.ReviewDecision = exports.DuplicateDisposition = exports.QuestionStatus = exports.QuestionType = exports.UserRole = void 0;
+exports.AutonomyAckSchema = exports.CreateAiGenerationBatchSchema = exports.ToggleKillSwitchSchema = exports.AttestAiProviderSchema = exports.CreateAiProviderSchema = exports.AiProviderType = exports.SubmitJustificationSchema = exports.DraftCheckResponseSchema = exports.DraftMatchSchema = exports.PastPaperCitationSchema = exports.MatchTypeEnum = exports.DraftCheckRequestSchema = exports.DuplicateHandlingSchema = exports.DisablePaperCorpusSchema = exports.CreatePaperCorpusSchema = exports.PaperCorpusValidationResultSchema = exports.PaperCorpusRowErrorSchema = exports.PaperCorpusJsonFileSchema = exports.PaperCorpusQuestionRowSchema = exports.PaperCorpusQuestionTypeEnum = exports.EligibleQuestionSchema = exports.ApprovalVerificationResponseSchema = exports.ApprovalRecordSchema = exports.CorpusImportSchema = exports.ConflictDeclarationSchema = exports.CreateNewVersionSchema = exports.ResolveDifficultyConflictSchema = exports.DifficultyResolutionAction = exports.RetireQuestionSchema = exports.ReassignReviewerSchema = exports.ModeratorDecisionSchema = exports.DuplicateDispositionSchema = exports.ReviewSubmitSchema = exports.ReviewChecklistSchema = void 0;
 const zod_1 = require("zod");
 // ── Enums ──────────────────────────────────────────────────────────
-exports.UserRole = zod_1.z.enum(['ADMIN', 'EXAMINER', 'REVIEWER', 'AUDITOR', 'MODERATOR', 'CUSTODIAN']);
+exports.UserRole = zod_1.z.enum(['ADMIN', 'EXAMINER', 'REVIEWER', 'AUDITOR', 'MODERATOR', 'CUSTODIAN', 'AI_SERVICE', 'AI_APPROVER']);
 exports.QuestionType = zod_1.z.enum(['MCQ_SINGLE', 'MCQ_MULTI', 'INTEGER']);
 exports.QuestionStatus = zod_1.z.enum([
     'DRAFT',
@@ -119,6 +119,21 @@ exports.AuditAction = zod_1.z.enum([
     'DRAFT_CHECK_RATE_LIMITED',
     'SUBMISSION_BLOCKED_PAST_PAPER',
     'JUSTIFICATION_SUBMITTED',
+    // AI Add-On audit events
+    'AI_PROVIDER_CREATED',
+    'AI_PROVIDER_UPDATED',
+    'AI_PROVIDER_ATTESTED',
+    'AI_KILL_SWITCH_TOGGLED',
+    'AI_REVIEW_COMPLETED',
+    'AI_REVIEW_FAILED',
+    'AI_AUTONOMOUS_APPROVAL',
+    'POLICY_AUTO_APPROVAL',
+    'AI_GENERATION_BATCH_CREATED',
+    'AI_GENERATION_BATCH_COMPLETED',
+    'AI_AUTONOMY_ACKNOWLEDGED',
+    'AI_RETROSPECTIVE_SAMPLED',
+    'AI_EXPOSURE_RECORDED',
+    'AI_TEST_CONNECTION',
 ]);
 // ── User Schemas ───────────────────────────────────────────────────
 exports.CreateUserSchema = zod_1.z.object({
@@ -379,11 +394,26 @@ exports.ApprovalPolicySchema = zod_1.z.object({
     createdAt: zod_1.z.string().datetime(),
     updatedAt: zod_1.z.string().datetime(),
 });
-exports.ProposePolicySchema = zod_1.z.object({
+exports.AiReviewMode = zod_1.z.enum(['HUMAN_ONLY', 'AI_THEN_HUMAN', 'AI_ONLY']);
+exports.AiCheckType = zod_1.z.enum([
+    'ANSWER_CORRECTNESS',
+    'TOPIC_FIT',
+    'DIFFICULTY_AND_TIME',
+    'CLARITY_AMBIGUITY',
+    'OPTION_QUALITY',
+    'LANGUAGE',
+]);
+exports.ReviewerSeesAiReport = zod_1.z.enum(['AFTER_BLIND_ANSWER', 'HIDDEN']);
+exports.ModeratorSignoffMode = zod_1.z.enum(['ALWAYS', 'ON_EXCEPTION']);
+exports.AiHighFlagAction = zod_1.z.enum(['ROUTE_TO_MODERATOR', 'RETURN_TO_AUTHOR', 'AUTO_REJECT']);
+exports.AiMediumFlagAction = zod_1.z.enum(['SHOW_ONLY', 'ROUTE_TO_MODERATOR']);
+exports.AiFailureBehavior = zod_1.z.enum(['HOLD', 'FALLBACK_TO_HUMAN', 'PROCEED_WITHOUT_AI']);
+exports.ProposePolicySchema = zod_1.z
+    .object({
     examId: zod_1.z.string().uuid().optional(),
     subjectId: zod_1.z.string().uuid().optional(),
     questionType: exports.QuestionType.optional(),
-    requiredReviewers: zod_1.z.number().int().min(1).default(2),
+    requiredReviewers: zod_1.z.number().int().min(0).max(5).default(2),
     requireBlindSolve: zod_1.z.boolean().default(true),
     requireModerator: zod_1.z.boolean().default(true),
     requireLanguageReview: zod_1.z.boolean().default(true),
@@ -396,6 +426,51 @@ exports.ProposePolicySchema = zod_1.z.object({
     pastPaperMatchAction: zod_1.z.enum(['WARN', 'BLOCK_UNLESS_JUSTIFIED', 'BLOCK']).default('BLOCK_UNLESS_JUSTIFIED'),
     mediumMatchAction: zod_1.z.enum(['WARN', 'NONE']).default('WARN'),
     treatNumberChangedAsDuplicate: zod_1.z.boolean().default(true),
+    spotCheckRate: zod_1.z.number().min(0).max(100).default(10),
+    // AI Add-On fields (section 4.1)
+    aiReviewMode: exports.AiReviewMode.default('HUMAN_ONLY'),
+    aiProviderId: zod_1.z.string().uuid().nullable().optional(),
+    reviewModelId: zod_1.z.string().max(128).nullable().optional(),
+    aiChecks: zod_1.z
+        .array(exports.AiCheckType)
+        .default([
+        'ANSWER_CORRECTNESS',
+        'TOPIC_FIT',
+        'DIFFICULTY_AND_TIME',
+        'CLARITY_AMBIGUITY',
+        'OPTION_QUALITY',
+        'LANGUAGE',
+    ]),
+    sendAnswerKeyToProvider: zod_1.z.boolean().default(false),
+    reviewerSeesAiReport: exports.ReviewerSeesAiReport.default('AFTER_BLIND_ANSWER'),
+    moderatorSignoffAiReviewed: exports.ModeratorSignoffMode.default('ON_EXCEPTION'),
+    aiGeneratedHumanReviewers: zod_1.z.number().int().min(0).max(5).default(2),
+    moderatorSignoffAiGenerated: exports.ModeratorSignoffMode.default('ON_EXCEPTION'),
+    requireDistinctReviewModel: zod_1.z.boolean().default(true),
+    aiHighFlagAction: exports.AiHighFlagAction.default('ROUTE_TO_MODERATOR'),
+    aiMediumFlagAction: exports.AiMediumFlagAction.default('SHOW_ONLY'),
+    aiRunCount: zod_1.z.number().int().min(1).max(7).default(3),
+    aiSpreadToleranceDifficulty: zod_1.z.number().min(1).max(100).default(25),
+    aiSpreadToleranceTimePercent: zod_1.z.number().min(1).max(200).default(30),
+    aiFailureBehavior: exports.AiFailureBehavior.default('HOLD'),
+    retrospectiveSampleRate: zod_1.z.number().min(0).max(100).default(10),
+    autonomyAckExpiryDays: zod_1.z.number().int().min(1).max(365).default(90),
+})
+    .superRefine((data, ctx) => {
+    if (data.aiFailureBehavior === 'PROCEED_WITHOUT_AI' && data.aiReviewMode !== 'AI_THEN_HUMAN') {
+        ctx.addIssue({
+            code: zod_1.z.ZodIssueCode.custom,
+            path: ['aiFailureBehavior'],
+            message: 'PROCEED_WITHOUT_AI is only valid when aiReviewMode is AI_THEN_HUMAN',
+        });
+    }
+    if (data.aiReviewMode !== 'AI_ONLY' && data.requiredReviewers < 1) {
+        ctx.addIssue({
+            code: zod_1.z.ZodIssueCode.custom,
+            path: ['requiredReviewers'],
+            message: 'requiredReviewers must be at least 1 unless aiReviewMode is AI_ONLY',
+        });
+    }
 });
 exports.ApprovePolicySchema = zod_1.z.object({
     policyId: zod_1.z.string().uuid(),
@@ -634,5 +709,49 @@ exports.DraftCheckResponseSchema = zod_1.z.object({
 exports.SubmitJustificationSchema = zod_1.z.object({
     justification: zod_1.z.string().min(50, 'Justification must be at least 50 characters').max(5000),
     pastPaperCitation: exports.PastPaperCitationSchema.optional(),
+});
+// ── AI Add-On Schemas ──────────────────────────────────────────────
+exports.AiProviderType = zod_1.z.enum(['MOCK', 'LOCAL', 'HOSTED']);
+exports.CreateAiProviderSchema = zod_1.z.object({
+    name: zod_1.z.string().min(2).max(128),
+    providerType: exports.AiProviderType,
+    baseUrl: zod_1.z.string().url().optional(),
+    modelId: zod_1.z.string().min(1).max(128),
+    modelVersion: zod_1.z.string().min(1).max(128),
+    apiKeyRef: zod_1.z.string().min(1).max(128).optional(),
+});
+exports.AttestAiProviderSchema = zod_1.z.object({
+    providerId: zod_1.z.string().uuid(),
+    dataLocationNote: zod_1.z.string().min(3).max(500),
+    retentionTermsReference: zod_1.z.string().min(5).max(1000),
+    retentionTermsLink: zod_1.z.string().url().optional(),
+    noTrainingAttested: zod_1.z.boolean(),
+    zeroRetentionAttested: zod_1.z.boolean(),
+    expiryDays: zod_1.z.number().int().min(1).max(365).default(90),
+    totpToken: zod_1.z.string().length(6).regex(/^\d{6}$/),
+});
+exports.ToggleKillSwitchSchema = zod_1.z.object({
+    examId: zod_1.z.string().uuid().optional(),
+    isActive: zod_1.z.boolean(),
+    reason: zod_1.z.string().min(5).max(500),
+    totpToken: zod_1.z.string().length(6).regex(/^\d{6}$/),
+});
+exports.CreateAiGenerationBatchSchema = zod_1.z.object({
+    examId: zod_1.z.string().uuid(),
+    subjectId: zod_1.z.string().uuid(),
+    topicId: zod_1.z.string().uuid().optional(),
+    questionType: exports.QuestionType,
+    targetDifficulty: zod_1.z.number().min(0).max(100).default(50),
+    cognitiveLevel: exports.CognitiveLevel.default('APPLY'),
+    language: exports.Language.default('EN'),
+    count: zod_1.z.number().int().min(1).max(10).default(2),
+    providerId: zod_1.z.string().uuid(),
+    reviewProviderId: zod_1.z.string().uuid().optional(),
+    seedConcept: zod_1.z.string().max(1000).optional(),
+});
+exports.AutonomyAckSchema = zod_1.z.object({
+    examId: zod_1.z.string().uuid().optional(),
+    policyId: zod_1.z.string().uuid(),
+    totpToken: zod_1.z.string().length(6).regex(/^\d{6}$/),
 });
 //# sourceMappingURL=schemas.js.map

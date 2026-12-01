@@ -46,6 +46,7 @@ export const AdminGenerationPage: React.FC = () => {
   const [formExamId, setFormExamId] = useState<string>('00000000-0000-0000-0000-000000000001');
   const [formBlueprintVersionId, setFormBlueprintVersionId] = useState<string>('');
   const [formSetsCount, setFormSetsCount] = useState<number>(2);
+  const [formSetMode, setFormSetMode] = useState<'SHUFFLED_SAME' | 'DIFFERENT_PER_SET'>('SHUFFLED_SAME');
   const [formGnb, setFormGnb] = useState<string>('');
   const [formGna, setFormGna] = useState<string>('');
   const [formRnb, setFormRnb] = useState<string>('');
@@ -193,6 +194,7 @@ export const AdminGenerationPage: React.FC = () => {
           examId: formExamId,
           blueprintVersionId: formBlueprintVersionId,
           setsCount: formSetsCount,
+          setMode: formSetMode,
           generateNotBefore: new Date(formGnb).toISOString(),
           generateNotAfter: new Date(formGna).toISOString(),
           releaseNotBefore: new Date(formRnb).toISOString(),
@@ -994,6 +996,18 @@ export const AdminGenerationPage: React.FC = () => {
                   </div>
 
                   <div>
+                    <label className="block text-xs font-semibold text-slate-700 mb-1">Set Question Mode</label>
+                    <select
+                      value={formSetMode}
+                      onChange={(e) => setFormSetMode(e.target.value as 'SHUFFLED_SAME' | 'DIFFERENT_PER_SET')}
+                      className="w-full rounded-xl border border-slate-300 p-2.5 text-sm text-slate-900 bg-white focus:outline-none focus:border-red-600 focus:ring-1 focus:ring-red-600"
+                    >
+                      <option value="SHUFFLED_SAME">Shuffled Same Questions (Sets A–D share questions in different order)</option>
+                      <option value="DIFFERENT_PER_SET">Different Questions Per Set (Disjoint questions per set)</option>
+                    </select>
+                  </div>
+
+                  <div>
                     <label className="block text-xs font-semibold text-slate-700 mb-1">Export Profile</label>
                     <select
                       value={formProfile}
@@ -1116,7 +1130,7 @@ export const AdminGenerationPage: React.FC = () => {
                               {r.status}
                             </span>
                           </td>
-                          <td className="px-4 py-3 font-semibold text-slate-900">{r.setsCount}</td>
+                          <td className="px-4 py-3 font-semibold text-slate-900">{r.setsCount} <span className="text-[10px] font-normal text-slate-500">({r.setMode === 'DIFFERENT_PER_SET' ? 'Different / Set' : 'Shuffled Same'})</span></td>
                           <td className="px-4 py-3 flex items-center gap-2">
                             {r.status === 'REQUESTED' && r.proposerId !== user?.id && (
                               <button
