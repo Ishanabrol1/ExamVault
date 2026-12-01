@@ -10,6 +10,12 @@
       "import": "./dist/index.js",
       "require": "./dist/index.js",
       "default": "./dist/index.js"
+    },
+    "./math-assist": {
+      "types": "./dist/math-assist.d.ts",
+      "import": "./dist/math-assist.js",
+      "require": "./dist/math-assist.js",
+      "default": "./dist/math-assist.js"
     }
   },
   "scripts": {

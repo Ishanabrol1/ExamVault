@@ -2852,7 +2852,7 @@ export declare const CreateAiGenerationBatchSchema: z.ZodObject<{
     cognitiveLevel: z.ZodDefault<z.ZodEnum<["REMEMBER", "UNDERSTAND", "APPLY", "ANALYZE", "EVALUATE", "CREATE"]>>;
     language: z.ZodDefault<z.ZodEnum<["EN", "HI", "BILINGUAL"]>>;
     count: z.ZodDefault<z.ZodNumber>;
-    providerId: z.ZodString;
+    providerId: z.ZodOptional<z.ZodString>;
     reviewProviderId: z.ZodOptional<z.ZodString>;
     seedConcept: z.ZodOptional<z.ZodString>;
 }, "strip", z.ZodTypeAny, {
@@ -2862,20 +2862,20 @@ export declare const CreateAiGenerationBatchSchema: z.ZodObject<{
     cognitiveLevel: "REMEMBER" | "UNDERSTAND" | "APPLY" | "ANALYZE" | "EVALUATE" | "CREATE";
     count: number;
     questionType: "MCQ_SINGLE" | "MCQ_MULTI" | "INTEGER";
-    providerId: string;
     targetDifficulty: number;
     topicId?: string | undefined;
+    providerId?: string | undefined;
     reviewProviderId?: string | undefined;
     seedConcept?: string | undefined;
 }, {
     examId: string;
     subjectId: string;
     questionType: "MCQ_SINGLE" | "MCQ_MULTI" | "INTEGER";
-    providerId: string;
     topicId?: string | undefined;
     language?: "EN" | "HI" | "BILINGUAL" | undefined;
     cognitiveLevel?: "REMEMBER" | "UNDERSTAND" | "APPLY" | "ANALYZE" | "EVALUATE" | "CREATE" | undefined;
     count?: number | undefined;
+    providerId?: string | undefined;
     targetDifficulty?: number | undefined;
     reviewProviderId?: string | undefined;
     seedConcept?: string | undefined;
@@ -2895,4 +2895,43 @@ export declare const AutonomyAckSchema: z.ZodObject<{
     examId?: string | undefined;
 }>;
 export type AutonomyAckInput = z.infer<typeof AutonomyAckSchema>;
+export declare const AiAuthorAssistSchema: z.ZodObject<{
+    mode: z.ZodEnum<["convert_text", "generate_formula", "suggest_symbols"]>;
+    input: z.ZodString;
+    context: z.ZodOptional<z.ZodObject<{
+        subjectName: z.ZodOptional<z.ZodString>;
+        topicName: z.ZodOptional<z.ZodString>;
+        questionType: z.ZodOptional<z.ZodString>;
+        field: z.ZodOptional<z.ZodEnum<["stem", "option", "solution"]>>;
+    }, "strip", z.ZodTypeAny, {
+        topicName?: string | undefined;
+        field?: "stem" | "solution" | "option" | undefined;
+        subjectName?: string | undefined;
+        questionType?: string | undefined;
+    }, {
+        topicName?: string | undefined;
+        field?: "stem" | "solution" | "option" | undefined;
+        subjectName?: string | undefined;
+        questionType?: string | undefined;
+    }>>;
+}, "strip", z.ZodTypeAny, {
+    mode: "convert_text" | "generate_formula" | "suggest_symbols";
+    input: string;
+    context?: {
+        topicName?: string | undefined;
+        field?: "stem" | "solution" | "option" | undefined;
+        subjectName?: string | undefined;
+        questionType?: string | undefined;
+    } | undefined;
+}, {
+    mode: "convert_text" | "generate_formula" | "suggest_symbols";
+    input: string;
+    context?: {
+        topicName?: string | undefined;
+        field?: "stem" | "solution" | "option" | undefined;
+        subjectName?: string | undefined;
+        questionType?: string | undefined;
+    } | undefined;
+}>;
+export type AiAuthorAssistInput = z.infer<typeof AiAuthorAssistSchema>;
 //# sourceMappingURL=schemas.d.ts.map

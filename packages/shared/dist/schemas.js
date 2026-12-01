@@ -1,7 +1,7 @@
 "use strict";
 Object.defineProperty(exports, "__esModule", { value: true });
 exports.BlindAnswerSubmitSchema = exports.QuickConfigurePolicySchema = exports.ApprovePolicySchema = exports.ProposePolicySchema = exports.AiFailureBehavior = exports.AiMediumFlagAction = exports.AiHighFlagAction = exports.ModeratorSignoffMode = exports.ReviewerSeesAiReport = exports.AiCheckType = exports.AiReviewMode = exports.ApprovalPolicySchema = exports.ApiResponseSchema = exports.PaginatedResponseSchema = exports.PaginationSchema = exports.BankStatisticsSchema = exports.AuditFilterSchema = exports.AuditVerifyResponseSchema = exports.AuditEventResponseSchema = exports.CsvImportResultSchema = exports.CsvImportRowSchema = exports.QuestionVersionResponseSchema = exports.QuestionFullResponseSchema = exports.QuestionMetadataResponseSchema = exports.UpdateQuestionSchema = exports.CreateQuestionSchema = exports.QuestionMetadataSchema = exports.AnswerKeySchema = exports.QuestionContentSchema = exports.QuestionOptionSchema = exports.CreateSubtopicSchema = exports.CreateTopicSchema = exports.CreateSubjectSchema = exports.CreateExamSchema = exports.UserResponseSchema = exports.MfaVerifySchema = exports.LoginSchema = exports.UpdateUserSchema = exports.CreateUserSchema = exports.AuditAction = exports.Language = exports.CognitiveLevel = exports.RetirementReason = exports.OriginalitySourceType = exports.OriginalityRiskLevel = exports.ReviewDecision = exports.DuplicateDisposition = exports.QuestionStatus = exports.QuestionType = exports.UserRole = void 0;
-exports.AutonomyAckSchema = exports.CreateAiGenerationBatchSchema = exports.ToggleKillSwitchSchema = exports.AttestAiProviderSchema = exports.CreateAiProviderSchema = exports.AiProviderType = exports.SubmitJustificationSchema = exports.DraftCheckResponseSchema = exports.DraftMatchSchema = exports.PastPaperCitationSchema = exports.MatchTypeEnum = exports.DraftCheckRequestSchema = exports.DuplicateHandlingSchema = exports.DisablePaperCorpusSchema = exports.CreatePaperCorpusSchema = exports.PaperCorpusValidationResultSchema = exports.PaperCorpusRowErrorSchema = exports.PaperCorpusJsonFileSchema = exports.PaperCorpusQuestionRowSchema = exports.PaperCorpusQuestionTypeEnum = exports.EligibleQuestionSchema = exports.ApprovalVerificationResponseSchema = exports.ApprovalRecordSchema = exports.CorpusImportSchema = exports.ConflictDeclarationSchema = exports.CreateNewVersionSchema = exports.ResolveDifficultyConflictSchema = exports.DifficultyResolutionAction = exports.RetireQuestionSchema = exports.ReassignReviewerSchema = exports.ModeratorDecisionSchema = exports.DuplicateDispositionSchema = exports.ReviewSubmitSchema = exports.ReviewChecklistSchema = void 0;
+exports.AiAuthorAssistSchema = exports.AutonomyAckSchema = exports.CreateAiGenerationBatchSchema = exports.ToggleKillSwitchSchema = exports.AttestAiProviderSchema = exports.CreateAiProviderSchema = exports.AiProviderType = exports.SubmitJustificationSchema = exports.DraftCheckResponseSchema = exports.DraftMatchSchema = exports.PastPaperCitationSchema = exports.MatchTypeEnum = exports.DraftCheckRequestSchema = exports.DuplicateHandlingSchema = exports.DisablePaperCorpusSchema = exports.CreatePaperCorpusSchema = exports.PaperCorpusValidationResultSchema = exports.PaperCorpusRowErrorSchema = exports.PaperCorpusJsonFileSchema = exports.PaperCorpusQuestionRowSchema = exports.PaperCorpusQuestionTypeEnum = exports.EligibleQuestionSchema = exports.ApprovalVerificationResponseSchema = exports.ApprovalRecordSchema = exports.CorpusImportSchema = exports.ConflictDeclarationSchema = exports.CreateNewVersionSchema = exports.ResolveDifficultyConflictSchema = exports.DifficultyResolutionAction = exports.RetireQuestionSchema = exports.ReassignReviewerSchema = exports.ModeratorDecisionSchema = exports.DuplicateDispositionSchema = exports.ReviewSubmitSchema = exports.ReviewChecklistSchema = void 0;
 const zod_1 = require("zod");
 // ── Enums ──────────────────────────────────────────────────────────
 exports.UserRole = zod_1.z.enum(['ADMIN', 'EXAMINER', 'REVIEWER', 'AUDITOR', 'MODERATOR', 'CUSTODIAN', 'AI_SERVICE', 'AI_APPROVER']);
@@ -745,7 +745,7 @@ exports.CreateAiGenerationBatchSchema = zod_1.z.object({
     cognitiveLevel: exports.CognitiveLevel.default('APPLY'),
     language: exports.Language.default('EN'),
     count: zod_1.z.number().int().min(1).max(10).default(2),
-    providerId: zod_1.z.string().uuid(),
+    providerId: zod_1.z.string().uuid().optional(),
     reviewProviderId: zod_1.z.string().uuid().optional(),
     seedConcept: zod_1.z.string().max(1000).optional(),
 });
@@ -753,5 +753,17 @@ exports.AutonomyAckSchema = zod_1.z.object({
     examId: zod_1.z.string().uuid().optional(),
     policyId: zod_1.z.string().uuid(),
     totpToken: zod_1.z.string().length(6).regex(/^\d{6}$/),
+});
+exports.AiAuthorAssistSchema = zod_1.z.object({
+    mode: zod_1.z.enum(['convert_text', 'generate_formula', 'suggest_symbols']),
+    input: zod_1.z.string().min(1).max(4000),
+    context: zod_1.z
+        .object({
+        subjectName: zod_1.z.string().max(128).optional(),
+        topicName: zod_1.z.string().max(128).optional(),
+        questionType: zod_1.z.string().max(32).optional(),
+        field: zod_1.z.enum(['stem', 'option', 'solution']).optional(),
+    })
+        .optional(),
 });
 //# sourceMappingURL=schemas.js.map

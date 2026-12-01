@@ -21,6 +21,7 @@ __exportStar(require("./blueprint.schema"), exports);
 __exportStar(require("./csv.utils"), exports);
 __exportStar(require("./crypto.vault"), exports);
 __exportStar(require("./paper-validator"), exports);
+__exportStar(require("./math-assist"), exports);
 var crypto_vault_1 = require("./crypto.vault");
 Object.defineProperty(exports, "generateCustodianKeyPair", { enumerable: true, get: function () { return crypto_vault_1.generateCustodianKeyPair; } });
 Object.defineProperty(exports, "unsealShareFromCustodian", { enumerable: true, get: function () { return crypto_vault_1.unsealShareFromCustodian; } });

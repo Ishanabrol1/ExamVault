@@ -933,3 +933,17 @@ export const AutonomyAckSchema = z.object({
   totpToken: z.string().length(6).regex(/^\d{6}$/),
 });
 export type AutonomyAckInput = z.infer<typeof AutonomyAckSchema>;
+
+export const AiAuthorAssistSchema = z.object({
+  mode: z.enum(['convert_text', 'generate_formula', 'suggest_symbols']),
+  input: z.string().min(1).max(4000),
+  context: z
+    .object({
+      subjectName: z.string().max(128).optional(),
+      topicName: z.string().max(128).optional(),
+      questionType: z.string().max(32).optional(),
+      field: z.enum(['stem', 'option', 'solution']).optional(),
+    })
+    .optional(),
+});
+export type AiAuthorAssistInput = z.infer<typeof AiAuthorAssistSchema>;

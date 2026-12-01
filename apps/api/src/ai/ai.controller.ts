@@ -14,8 +14,10 @@ import { AiGatewayClient } from './ai-gateway.client';
 import { AiGovernanceService } from './ai-governance.service';
 import { AiReviewService } from './ai-review.service';
 import { AiGenerationService } from './ai-generation.service';
+import { AiAuthorAssistService } from './ai-author-assist.service';
 import { PrismaService } from '../prisma/prisma.service';
 import {
+  AiAuthorAssistSchema,
   AttestAiProviderSchema,
   AutonomyAckSchema,
   CreateAiGenerationBatchSchema,
@@ -31,6 +33,7 @@ export class AiController {
     private readonly governance: AiGovernanceService,
     private readonly aiReview: AiReviewService,
     private readonly generation: AiGenerationService,
+    private readonly authorAssist: AiAuthorAssistService,
     private readonly prisma: PrismaService,
   ) {}
 
@@ -199,6 +202,16 @@ export class AiController {
   @ApiOperation({ summary: 'Get AI report for moderator (ADMIN excluded — H5)' })
   async getReportForModerator(@Param('versionId') versionId: string) {
     const data = await this.aiReview.getDecryptedReportForModerator(versionId);
+    return { success: true, data };
+  }
+
+  @Post('author-assist')
+  @Roles('EXAMINER', 'ADMIN', 'MODERATOR', 'REVIEWER')
+  @ApiOperation({ summary: 'AI Question Authoring Assist: convert plain text / symbol names to LaTeX' })
+  async assistAuthoring(@Body() body: any) {
+    const parsed = AiAuthorAssistSchema.safeParse(body);
+    if (!parsed.success) throw new BadRequestException(parsed.error.issues);
+    const data = await this.authorAssist.assist(parsed.data);
     return { success: true, data };
   }
 

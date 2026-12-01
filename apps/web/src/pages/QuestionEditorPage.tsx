@@ -5,6 +5,8 @@ import { KaTeXPreview } from '../components/KaTeXPreview';
 import { DiffViewer } from '../components/DiffViewer';
 import { OriginalityPanel } from '../components/OriginalityPanel';
 import { JustificationModal } from '../components/JustificationModal';
+import { SmartMathField } from '../components/SmartMathField';
+import { AiFormulaAssistantPanel } from '../components/AiFormulaAssistantPanel';
 
 import {
   Save,
@@ -19,6 +21,7 @@ import {
   AlertCircle,
   HelpCircle,
   FileCode,
+  Sparkles,
 } from '../lib/icons';
 
 interface Subject {
@@ -100,6 +103,11 @@ export const QuestionEditorPage: React.FC<QuestionEditorPageProps> = ({
 
   // UI tabs & states
   const [activeTab, setActiveTab] = useState<'edit' | 'preview'>('edit');
+  const [authoringMode, setAuthoringMode] = useState<'ai' | 'latex'>('ai');
+  const [guidanceEnabled, setGuidanceEnabled] = useState<boolean>(true);
+  const [aiDrawerOpen, setAiDrawerOpen] = useState<boolean>(false);
+  const [activeMathTarget, setActiveMathTarget] = useState<string>('stem');
+  const fieldInsertersRef = React.useRef<Record<string, (snippet: string) => void>>({});
   const [loading, setLoading] = useState(false);
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -108,6 +116,18 @@ export const QuestionEditorPage: React.FC<QuestionEditorPageProps> = ({
   const [showJustificationModal, setShowJustificationModal] = useState(false);
   const [flaggedCitation, setFlaggedCitation] = useState<any>(null);
 
+
+  // Global Ctrl+I / Cmd+I shortcut to toggle AI Symbol & Formula Help
+  useEffect(() => {
+    const handleGlobalKeyDown = (e: KeyboardEvent) => {
+      if (authoringMode === 'ai' && (e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'i') {
+        e.preventDefault();
+        setAiDrawerOpen((prev) => !prev);
+      }
+    };
+    window.addEventListener('keydown', handleGlobalKeyDown);
+    return () => window.removeEventListener('keydown', handleGlobalKeyDown);
+  }, [authoringMode]);
 
   // Fetch syllabus
   useEffect(() => {
@@ -682,36 +702,82 @@ export const QuestionEditorPage: React.FC<QuestionEditorPageProps> = ({
 
         {/* Right 2 Columns: Stem, Options, KaTeX Preview */}
         <div className="lg:col-span-2 space-y-6">
-          {/* Stem Editor with Live KaTeX Preview */}
+          {/* Stem Editor with Live KaTeX Preview & AI Authoring Mode */}
           <div className="bg-white rounded-2xl p-5 border border-slate-200 shadow-xs space-y-3">
-            <div className="flex items-center justify-between border-b border-slate-100 pb-3">
+            <div className="flex flex-wrap items-center justify-between gap-2 border-b border-slate-100 pb-3">
               <div className="flex items-center space-x-2">
                 <FileCode className="w-4 h-4 text-red-600" />
                 <h2 className="text-sm font-bold text-slate-900">Question Stem & Formulas</h2>
               </div>
 
-              {/* View mode toggle */}
-              <div className="flex items-center bg-slate-100 p-1 rounded-xl border border-slate-200">
-                <button
-                  type="button"
-                  onClick={() => setActiveTab('edit')}
-                  className={`flex items-center space-x-1.5 px-3 py-1 rounded-lg text-xs font-semibold transition-all ${
-                    activeTab === 'edit' ? 'bg-slate-900 text-white shadow-xs' : 'text-slate-600 hover:text-slate-900'
-                  }`}
-                >
-                  <Edit3 className="w-3.5 h-3.5" />
-                  <span>Editor</span>
-                </button>
-                <button
-                  type="button"
-                  onClick={() => setActiveTab('preview')}
-                  className={`flex items-center space-x-1.5 px-3 py-1 rounded-lg text-xs font-semibold transition-all ${
-                    activeTab === 'preview' ? 'bg-slate-900 text-white shadow-xs' : 'text-slate-600 hover:text-slate-900'
-                  }`}
-                >
-                  <Eye className="w-3.5 h-3.5" />
-                  <span>KaTeX Preview</span>
-                </button>
+              <div className="flex flex-wrap items-center gap-2">
+                {/* Authoring Mode Switch: AI Easy Mode vs Raw LaTeX */}
+                <div className="flex items-center bg-slate-100 p-1 rounded-xl border border-slate-200">
+                  <button
+                    type="button"
+                    onClick={() => setAuthoringMode('ai')}
+                    className={`flex items-center space-x-1.5 px-2.5 py-1 rounded-lg text-xs font-semibold transition-all ${
+                      authoringMode === 'ai'
+                        ? 'bg-red-600 text-white shadow-xs'
+                        : 'text-slate-600 hover:text-slate-900'
+                    }`}
+                  >
+                    <Sparkles className="w-3.5 h-3.5" />
+                    <span>AI Easy Mode</span>
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => setAuthoringMode('latex')}
+                    className={`flex items-center space-x-1.5 px-2.5 py-1 rounded-lg text-xs font-semibold transition-all ${
+                      authoringMode === 'latex'
+                        ? 'bg-slate-900 text-white shadow-xs'
+                        : 'text-slate-600 hover:text-slate-900'
+                    }`}
+                  >
+                    <FileCode className="w-3.5 h-3.5" />
+                    <span>Raw LaTeX</span>
+                  </button>
+                </div>
+
+                {/* Guidance Toggle (when in AI Easy Mode) */}
+                {authoringMode === 'ai' && (
+                  <button
+                    type="button"
+                    onClick={() => setGuidanceEnabled((g) => !g)}
+                    title="Toggle inline AI symbol detection and /slash autocomplete while typing"
+                    className={`px-2.5 py-1.5 rounded-xl text-xs font-semibold border transition-all ${
+                      guidanceEnabled
+                        ? 'bg-red-50 text-red-700 border-red-300 hover:bg-red-100/70'
+                        : 'bg-white text-slate-500 border-slate-200 hover:text-slate-800'
+                    }`}
+                  >
+                    Guidance: {guidanceEnabled ? 'ON' : 'OFF'}
+                  </button>
+                )}
+
+                {/* View mode toggle */}
+                <div className="flex items-center bg-slate-100 p-1 rounded-xl border border-slate-200">
+                  <button
+                    type="button"
+                    onClick={() => setActiveTab('edit')}
+                    className={`flex items-center space-x-1.5 px-3 py-1 rounded-lg text-xs font-semibold transition-all ${
+                      activeTab === 'edit' ? 'bg-slate-900 text-white shadow-xs' : 'text-slate-600 hover:text-slate-900'
+                    }`}
+                  >
+                    <Edit3 className="w-3.5 h-3.5" />
+                    <span>Editor</span>
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => setActiveTab('preview')}
+                    className={`flex items-center space-x-1.5 px-3 py-1 rounded-lg text-xs font-semibold transition-all ${
+                      activeTab === 'preview' ? 'bg-slate-900 text-white shadow-xs' : 'text-slate-600 hover:text-slate-900'
+                    }`}
+                  >
+                    <Eye className="w-3.5 h-3.5" />
+                    <span>KaTeX Preview</span>
+                  </button>
+                </div>
               </div>
             </div>
             {/* Live Originality Feedback Header Bar (Compact & Expandable) */}
@@ -724,20 +790,49 @@ export const QuestionEditorPage: React.FC<QuestionEditorPageProps> = ({
               onJustificationNeeded={(cit) => setFlaggedCitation(cit)}
             />
 
-
             {activeTab === 'edit' ? (
               <div>
-                <textarea
+                <SmartMathField
+                  multiline
                   rows={8}
                   value={stem}
-                  onChange={(e) => setStem(e.target.value)}
-                  placeholder="Enter question text with LaTeX formulas, e.g.:&#10;Consider a projectile launched with velocity $v_0$ at angle $\theta$.&#10;The maximum height attained is given by:&#10;$$H = \frac{v_0^2 \sin^2 \theta}{2g}$$&#10;Devanagari text like: किसी प्रक्षेप्य का महत्तम परास ज्ञात कीजिए।"
-                  className="w-full p-3.5 bg-slate-50 border border-slate-300 rounded-xl text-sm text-slate-900 placeholder:text-slate-400 focus:bg-white focus:outline-none focus:ring-2 focus:ring-red-500/20 focus:border-red-600 font-mono leading-relaxed resize-y"
+                  onChange={setStem}
+                  aiModeEnabled={authoringMode === 'ai'}
+                  guidanceEnabled={guidanceEnabled}
+                  fieldLabel="Question Stem"
+                  onRegisterInsert={(fn) => {
+                    fieldInsertersRef.current['stem'] = fn;
+                  }}
+                  onFocusField={() => setActiveMathTarget('stem')}
+                  onOpenAiAssist={() => setAiDrawerOpen(true)}
+                  placeholder={
+                    authoringMode === 'ai'
+                      ? "Write naturally in plain English — no LaTeX needed!\nExample: What is the value of pi?\nPress Ctrl+I or click 'AI Help' on the right to search symbols & generate formulas."
+                      : "Enter question text with LaTeX formulas, e.g.:\nConsider a projectile launched with velocity $v_0$ at angle $\\theta$.\nThe maximum height attained is given by:\n$$H = \\frac{v_0^2 \\sin^2 \\theta}{2g}$$\nDevanagari text like: किसी प्रक्षेप्य का महत्तम परास ज्ञात कीजिए।"
+                  }
+                  className={`w-full p-3.5 bg-slate-50 border border-slate-300 rounded-xl text-sm text-slate-900 placeholder:text-slate-400 focus:bg-white focus:outline-none focus:ring-2 focus:ring-red-500/20 focus:border-red-600 leading-relaxed resize-y ${
+                    authoringMode === 'latex' ? 'font-mono' : 'font-sans'
+                  }`}
                 />
-                <p className="text-[11px] text-slate-500 mt-1.5">
-                  Use <code className="text-red-600 font-bold">$...$</code> for inline equations and{' '}
-                  <code className="text-red-600 font-bold">$$...$$</code> for centered display equations.
-                </p>
+                {authoringMode === 'latex' ? (
+                  <p className="text-[11px] text-slate-500 mt-1.5">
+                    Use <code className="text-red-600 font-bold">$...$</code> for inline equations and{' '}
+                    <code className="text-red-600 font-bold">$$...$$</code> for centered display equations.
+                  </p>
+                ) : (
+                  <p className="text-[11px] text-slate-500 mt-1.5">
+                    Press <kbd className="px-1 py-0.5 bg-slate-100 border border-slate-200 rounded text-[10px] font-mono text-slate-700">Ctrl+I</kbd> or click <span className="font-semibold text-slate-700">AI Help</span> on the right to search symbols, or type <code className="text-red-600 font-bold">/pi</code>, <code className="text-red-600 font-bold">/theta</code>, <code className="text-red-600 font-bold">/sqrt</code>.
+                  </p>
+                )}
+
+                {authoringMode === 'ai' && stem.trim() && (
+                  <div className="mt-3 p-3.5 bg-slate-50 rounded-xl border border-slate-200">
+                    <span className="text-[10px] uppercase tracking-wider text-slate-500 font-bold block mb-1">
+                      Live Student Preview
+                    </span>
+                    <KaTeXPreview content={stem} />
+                  </div>
+                )}
               </div>
             ) : (
               <div className="p-4 bg-slate-50 rounded-xl border border-slate-200 min-h-[190px]">
@@ -808,11 +903,22 @@ export const QuestionEditorPage: React.FC<QuestionEditorPageProps> = ({
 
                       {/* Text Input */}
                       <div className="flex-1 space-y-1">
-                        <input
-                          type="text"
+                        <SmartMathField
                           value={opt.text}
-                          onChange={(e) => handleOptionTextChange(idx, e.target.value)}
-                          placeholder={`Option ${opt.label} text or LaTeX formula, e.g. $\\frac{h}{2}$`}
+                          onChange={(next) => handleOptionTextChange(idx, next)}
+                          aiModeEnabled={authoringMode === 'ai'}
+                          guidanceEnabled={guidanceEnabled}
+                          fieldLabel={`Option ${opt.label}`}
+                          onRegisterInsert={(fn) => {
+                            fieldInsertersRef.current[`option-${idx}`] = fn;
+                          }}
+                          onFocusField={() => setActiveMathTarget(`option-${idx}`)}
+                          onOpenAiAssist={() => setAiDrawerOpen(true)}
+                          placeholder={
+                            authoringMode === 'ai'
+                              ? `Option ${opt.label} text (type /pi, /sqrt, or plain text)`
+                              : `Option ${opt.label} text or LaTeX formula, e.g. $\\frac{h}{2}$`
+                          }
                           className="w-full px-3 py-1.5 bg-slate-50 border border-slate-300 rounded-lg text-sm text-slate-900 placeholder:text-slate-400 focus:bg-white focus:outline-none focus:ring-1 focus:ring-red-600"
                         />
                         {opt.text && opt.text.includes('$') && (
@@ -882,12 +988,27 @@ export const QuestionEditorPage: React.FC<QuestionEditorPageProps> = ({
               <HelpCircle className="w-4 h-4 text-emerald-600" />
               <h2 className="text-sm font-bold text-slate-900">Solution & Explanation (Optional)</h2>
             </div>
-            <textarea
+            <SmartMathField
+              multiline
               rows={4}
               value={solution}
-              onChange={(e) => setSolution(e.target.value)}
-              placeholder="Step-by-step solution and derivation with formulas..."
-              className="w-full p-3.5 bg-slate-50 border border-slate-300 rounded-xl text-sm text-slate-900 placeholder:text-slate-400 focus:bg-white focus:outline-none focus:ring-2 focus:ring-red-500/20 focus:border-red-600 font-mono leading-relaxed resize-y"
+              onChange={setSolution}
+              aiModeEnabled={authoringMode === 'ai'}
+              guidanceEnabled={guidanceEnabled}
+              fieldLabel="Solution"
+              onRegisterInsert={(fn) => {
+                fieldInsertersRef.current['solution'] = fn;
+              }}
+              onFocusField={() => setActiveMathTarget('solution')}
+              onOpenAiAssist={() => setAiDrawerOpen(true)}
+              placeholder={
+                authoringMode === 'ai'
+                  ? 'Step-by-step solution in plain English (type /pi, /integral, /sqrt, etc.)...'
+                  : 'Step-by-step solution and derivation with formulas...'
+              }
+              className={`w-full p-3.5 bg-slate-50 border border-slate-300 rounded-xl text-sm text-slate-900 placeholder:text-slate-400 focus:bg-white focus:outline-none focus:ring-2 focus:ring-red-500/20 focus:border-red-600 leading-relaxed resize-y ${
+                authoringMode === 'latex' ? 'font-mono' : 'font-sans'
+              }`}
             />
             {solution && (
               <div className="p-3.5 bg-slate-50 rounded-xl border border-slate-200">
@@ -905,6 +1026,51 @@ export const QuestionEditorPage: React.FC<QuestionEditorPageProps> = ({
             await handleSave(true, justificationText);
           }}
           onClose={() => setShowJustificationModal(false)}
+        />
+      )}
+
+      {authoringMode === 'ai' && (
+        <AiFormulaAssistantPanel
+          isOpen={aiDrawerOpen}
+          onClose={() => setAiDrawerOpen(false)}
+          activeFieldText={
+            activeMathTarget === 'solution'
+              ? solution
+              : activeMathTarget.startsWith('option-')
+                ? options[Number(activeMathTarget.replace('option-', ''))]?.text || ''
+                : stem
+          }
+          onUpdateActiveFieldText={(nextText) => {
+            if (activeMathTarget === 'solution') {
+              setSolution(nextText);
+            } else if (activeMathTarget.startsWith('option-')) {
+              const idx = Number(activeMathTarget.replace('option-', ''));
+              handleOptionTextChange(idx, nextText);
+            } else {
+              setStem(nextText);
+            }
+          }}
+          activeFieldLabel={
+            activeMathTarget === 'stem'
+              ? 'Question Stem'
+              : activeMathTarget === 'solution'
+                ? 'Solution'
+                : activeMathTarget.startsWith('option-')
+                  ? `Option ${options[Number(activeMathTarget.replace('option-', ''))]?.label || ''}`
+                  : 'Question Stem'
+          }
+          onInsertIntoActiveField={(snippet) => {
+            const fn =
+              fieldInsertersRef.current[activeMathTarget] ||
+              fieldInsertersRef.current['stem'];
+            if (fn) {
+              fn(snippet);
+            } else {
+              setStem((prev) => (prev ? `${prev} ${snippet}` : snippet));
+            }
+          }}
+          subjectName={subjects.find((s) => s.id === subjectId)?.name}
+          questionType={questionType}
         />
       )}
 
