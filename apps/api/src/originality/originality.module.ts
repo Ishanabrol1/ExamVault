@@ -7,6 +7,7 @@ import { CryptoModule } from '../crypto/crypto.module';
 import { AuditModule } from '../audit/audit.module';
 import { PoliciesModule } from '../policies/policies.module';
 import { ReviewModule } from '../review/review.module';
+import { AiModule } from '../ai/ai.module';
 
 @Module({
   imports: [
@@ -15,6 +16,7 @@ import { ReviewModule } from '../review/review.module';
     AuditModule,
     PoliciesModule,
     forwardRef(() => ReviewModule),
+    forwardRef(() => AiModule),
   ],
   controllers: [OriginalityController],
   providers: [OriginalityService, ScreeningQueue],

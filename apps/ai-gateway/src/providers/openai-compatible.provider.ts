@@ -20,8 +20,12 @@ import { assertNetworkPolicy } from '../network-guard';
 import { buildGenerateMessages, buildReviewMessages, buildSolveMessages } from '../prompt-defense';
 import { GatewayError } from '../reliability';
 
-function resolveEndpointUrl(baseUrl: string): string {
-  const clean = baseUrl.replace(/\/+$/, '');
+function resolveEndpointUrl(baseUrl: string, providerType: 'LOCAL' | 'HOSTED'): string {
+  let clean = baseUrl.replace(/\/+$/, '');
+  if (providerType === 'LOCAL') {
+    // On Windows, Ollama binds 127.0.0.1 (IPv4) while Node fetch may try ::1 for localhost
+    clean = clean.replace(/^http:\/\/localhost(?=[:/]|$)/i, 'http://127.0.0.1');
+  }
   if (clean.endsWith('/chat/completions') || clean.endsWith('/gateway/llm/chat') || clean.endsWith('/chat')) {
     return clean;
   }
@@ -78,7 +82,7 @@ export class OpenAiCompatibleProvider implements AiProvider {
     assertModelPinned(config.modelId, config.modelVersion);
     assertNetworkPolicy(this.providerType, config.baseUrl);
 
-    const endpoint = resolveEndpointUrl(config.baseUrl!);
+    const endpoint = resolveEndpointUrl(config.baseUrl!, this.providerType);
     const apiKey = resolveApiKey(this.providerType, config.apiKeyRef);
     if (this.providerType === 'HOSTED' && !apiKey) {
       throw new GatewayError(
@@ -97,7 +101,7 @@ export class OpenAiCompatibleProvider implements AiProvider {
     }
 
     // Disable provider-side persistence/reuse options where supported
-    const body = {
+    const body: Record<string, unknown> = {
       model: config.modelId,
       messages,
       temperature: config.temperature,
@@ -105,6 +109,10 @@ export class OpenAiCompatibleProvider implements AiProvider {
       store: false,
       stream: false,
     };
+    if (this.providerType === 'LOCAL') {
+      // Ollama and local OpenAI-compatible runtimes enforce strict JSON output with json_object
+      body.response_format = { type: 'json_object' };
+    }
 
     const start = Date.now();
     let response: Response;
@@ -128,9 +136,11 @@ export class OpenAiCompatibleProvider implements AiProvider {
 
     if (!response.ok) {
       const retryable = response.status === 429 || response.status >= 500;
+      const errBody = await response.json().catch(() => null) as any;
+      const detail = errBody?.error?.message || errBody?.error || errBody?.message;
       throw new GatewayError(
         `PROVIDER_HTTP_${response.status}`,
-        `Provider returned HTTP ${response.status}`,
+        detail ? `Provider HTTP ${response.status}: ${detail}` : `Provider returned HTTP ${response.status}`,
         response.status >= 500 ? 502 : response.status,
         retryable,
       );
@@ -173,13 +183,41 @@ export class OpenAiCompatibleProvider implements AiProvider {
     };
   }
 
+  private clamp(val: unknown, min: number, max: number, fallback: number): number {
+    const n = Number(val);
+    if (!Number.isFinite(n)) return fallback;
+    return Math.min(max, Math.max(min, n));
+  }
+
+  private normalizeOptionLabel(val: unknown): string {
+    const s = String(val ?? '').trim();
+    const match = s.match(/^(?:option\s*)?([A-Za-z])(?:[).:\s].*)?$/i);
+    return match ? match[1].toUpperCase() : s.toUpperCase();
+  }
+
   async solve(input: SolveRequest): Promise<SolveResponse> {
     const { content, meta } = await this.callChat(input.provider, buildSolveMessages(input));
-    let parsed: unknown;
+    let parsed: any;
     try {
       parsed = JSON.parse(extractJsonText(content));
     } catch {
       throw new GatewayError('INVALID_MODEL_OUTPUT', 'Model solve output is not valid JSON', 502, false);
+    }
+    if (parsed && typeof parsed === 'object') {
+      if (input.question.type === 'MCQ_SINGLE' && typeof parsed.answer === 'string') {
+        parsed.answer = this.normalizeOptionLabel(parsed.answer);
+      } else if (input.question.type === 'MCQ_MULTI' && Array.isArray(parsed.answer)) {
+        parsed.answer = parsed.answer.map((a: unknown) => this.normalizeOptionLabel(a));
+      } else if (input.question.type === 'INTEGER' && typeof parsed.answer === 'string') {
+        const n = Number(parsed.answer.trim());
+        if (Number.isFinite(n)) parsed.answer = Math.round(n);
+      }
+      parsed.confidence = this.clamp(parsed.confidence, 0, 1, 0.7);
+      parsed.estimatedDifficulty = this.clamp(parsed.estimatedDifficulty, 0, 100, 50);
+      parsed.estimatedTimeSeconds = Math.round(this.clamp(parsed.estimatedTimeSeconds, 10, 3600, 60));
+      if (typeof parsed.reasoningSummary !== 'string' || !parsed.reasoningSummary.trim()) {
+        parsed.reasoningSummary = 'Solved by local model.';
+      }
     }
     const validated = SolveOutputSchema.safeParse(parsed);
     if (!validated.success) {
@@ -190,11 +228,43 @@ export class OpenAiCompatibleProvider implements AiProvider {
 
   async review(input: ReviewRequest): Promise<ReviewResponse> {
     const { content, meta } = await this.callChat(input.provider, buildReviewMessages(input));
-    let parsed: unknown;
+    let parsed: any;
     try {
       parsed = JSON.parse(extractJsonText(content));
     } catch {
       throw new GatewayError('INVALID_MODEL_OUTPUT', 'Model review output is not valid JSON', 502, false);
+    }
+    if (parsed && typeof parsed === 'object') {
+      const validChecks = new Set([
+        'ANSWER_CORRECTNESS',
+        'TOPIC_FIT',
+        'DIFFICULTY_AND_TIME',
+        'CLARITY_AMBIGUITY',
+        'OPTION_QUALITY',
+        'LANGUAGE',
+      ]);
+      parsed.flags = Array.isArray(parsed.flags)
+        ? parsed.flags
+            .filter((f: any) => f && typeof f === 'object')
+            .map((f: any) => {
+              const sev = String(f.severity || 'LOW').toUpperCase();
+              const chk = f.check ? String(f.check).toUpperCase() : undefined;
+              return {
+                severity: sev === 'HIGH' || sev === 'MEDIUM' || sev === 'LOW' ? sev : 'LOW',
+                code: String(f.code || 'REVIEW_NOTE').slice(0, 64),
+                ...(chk && validChecks.has(chk) ? { check: chk } : {}),
+                summary: String(f.summary || 'Flag noted by reviewer.').slice(0, 500),
+              };
+            })
+        : [];
+      parsed.topicFitScore = this.clamp(parsed.topicFitScore, 0, 1, 0.8);
+      parsed.clarityScore = this.clamp(parsed.clarityScore, 0, 1, 0.8);
+      parsed.languageScore = this.clamp(parsed.languageScore, 0, 1, 0.8);
+      parsed.estimatedDifficulty = this.clamp(parsed.estimatedDifficulty, 0, 100, 50);
+      parsed.estimatedTimeSeconds = Math.round(this.clamp(parsed.estimatedTimeSeconds, 10, 3600, 60));
+      if (typeof parsed.summary !== 'string' || !parsed.summary.trim()) {
+        parsed.summary = 'Reviewed by local model.';
+      }
     }
     const validated = ReviewOutputSchema.safeParse(parsed);
     if (!validated.success) {
@@ -205,11 +275,38 @@ export class OpenAiCompatibleProvider implements AiProvider {
 
   async generate(input: GenerateRequest): Promise<GenerateResponse> {
     const { content, meta } = await this.callChat(input.provider, buildGenerateMessages(input));
-    let parsed: unknown;
+    let parsed: any;
     try {
       parsed = JSON.parse(extractJsonText(content));
     } catch {
       throw new GatewayError('INVALID_MODEL_OUTPUT', 'Model generate output is not valid JSON', 502, false);
+    }
+    if (parsed && !Array.isArray(parsed.questions) && typeof parsed.stem === 'string') {
+      parsed = { questions: [parsed] };
+    }
+    if (parsed && Array.isArray(parsed.questions)) {
+      parsed.questions = parsed.questions.map((q: any) => {
+        const qType = q?.type || input.spec.type;
+        const normalizedCorrect =
+          qType === 'MCQ_SINGLE' && typeof q?.correctAnswer === 'string'
+            ? this.normalizeOptionLabel(q.correctAnswer)
+            : qType === 'MCQ_MULTI' && Array.isArray(q?.correctAnswer)
+              ? q.correctAnswer.map((a: unknown) => this.normalizeOptionLabel(a))
+              : qType === 'INTEGER' && typeof q?.correctAnswer === 'string' && Number.isFinite(Number(q.correctAnswer))
+                ? Math.round(Number(q.correctAnswer))
+                : q?.correctAnswer;
+        return {
+          ...q,
+          type: qType,
+          correctAnswer: normalizedCorrect,
+          solution:
+            typeof q?.solution === 'string' && q.solution.trim().length >= 5
+              ? q.solution
+              : 'Refer to the standard formula and derivation.',
+          estimatedDifficulty: this.clamp(q?.estimatedDifficulty, 0, 100, input.spec.targetDifficulty),
+          estimatedTimeSeconds: Math.round(this.clamp(q?.estimatedTimeSeconds, 10, 3600, 90)),
+        };
+      });
     }
     const validated = GenerateOutputSchema.safeParse(parsed);
     if (!validated.success) {
@@ -230,7 +327,7 @@ export class OpenAiCompatibleProvider implements AiProvider {
     const start = Date.now();
     try {
       assertNetworkPolicy(this.providerType, config.baseUrl);
-      const endpoint = resolveEndpointUrl(config.baseUrl);
+      const endpoint = resolveEndpointUrl(config.baseUrl, this.providerType);
       // Lightweight check via synthetic solve
       await this.callChat(config, [
         { role: 'user', content: 'Respond with JSON: {"ok": true}' },

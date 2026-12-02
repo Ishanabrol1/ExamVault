@@ -747,6 +747,7 @@ exports.CreateAiGenerationBatchSchema = zod_1.z.object({
     count: zod_1.z.number().int().min(1).max(10).default(2),
     providerId: zod_1.z.string().uuid().optional(),
     reviewProviderId: zod_1.z.string().uuid().optional(),
+    sourceQuestionId: zod_1.z.string().uuid().optional(),
     seedConcept: zod_1.z.string().max(1000).optional(),
 });
 exports.AutonomyAckSchema = zod_1.z.object({

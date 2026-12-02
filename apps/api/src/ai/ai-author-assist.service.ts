@@ -67,11 +67,12 @@ export class AiAuthorAssistService {
     let baseUrl: string | undefined;
     let modelId: string | undefined;
     let apiKey: string | undefined;
+    let providerType: 'LOCAL' | 'HOSTED' = 'HOSTED';
 
     const dbProvider = await this.prisma.aiProviderConfig
       .findFirst({
-        where: { isEnabled: true, providerType: { in: ['HOSTED', 'LOCAL'] } },
-        orderBy: { createdAt: 'desc' },
+        where: { isEnabled: true, providerType: { in: ['LOCAL', 'HOSTED'] } },
+        orderBy: [{ providerType: 'desc' }, { createdAt: 'desc' }],
       })
       .catch(() => null);
 
@@ -80,10 +81,19 @@ export class AiAuthorAssistService {
         const cfg = await this.governance.toRuntimeConfig(dbProvider.id);
         baseUrl = cfg.baseUrl;
         modelId = cfg.modelId;
+        providerType = dbProvider.providerType === 'LOCAL' ? 'LOCAL' : 'HOSTED';
         apiKey = cfg.apiKeyRef ? process.env[cfg.apiKeyRef] : undefined;
       } catch {
         return null;
       }
+    } else if (
+      (process.env.AI_LOCAL_ENABLED || 'true').toLowerCase() !== 'false' &&
+      process.env.AI_LOCAL_BASE_URL &&
+      process.env.AI_LOCAL_MODEL_ID
+    ) {
+      baseUrl = process.env.AI_LOCAL_BASE_URL;
+      modelId = process.env.AI_LOCAL_MODEL_ID;
+      providerType = 'LOCAL';
     } else if (
       process.env.AI_ENV_PROVIDER_ENABLED === 'true' &&
       process.env.AI_HOSTED_BASE_URL &&
@@ -94,30 +104,34 @@ export class AiAuthorAssistService {
       baseUrl = process.env.AI_HOSTED_BASE_URL;
       modelId = process.env.AI_HOSTED_MODEL_ID;
       apiKey = process.env.AI_HOSTED_API_KEY;
+      providerType = 'HOSTED';
     }
 
     if (!baseUrl || !modelId) return null;
 
-    // Respect AI_HOSTED_ALLOWLIST for external hosts
+    // Respect AI_HOSTED_ALLOWLIST for external hosts; allow private/Docker hosts for LOCAL
     let parsedUrl: URL;
     try {
       parsedUrl = new URL(baseUrl);
     } catch {
       return null;
     }
-    const isLocal =
-      parsedUrl.hostname === 'localhost' ||
-      parsedUrl.hostname === '127.0.0.1' ||
-      parsedUrl.hostname === '::1';
-    if (!isLocal) {
+    const hostname = parsedUrl.hostname.toLowerCase();
+    const isLocalHost =
+      hostname === 'localhost' ||
+      hostname === '127.0.0.1' ||
+      hostname === '::1' ||
+      hostname === 'host.docker.internal' ||
+      (providerType === 'LOCAL' && /^[a-z0-9-]+$/i.test(hostname) && !hostname.includes('.'));
+    if (!isLocalHost) {
+      if (providerType === 'LOCAL') return null;
       const allowlist = (process.env.AI_HOSTED_ALLOWLIST || '')
         .split(',')
         .map((s) => s.trim().toLowerCase())
         .filter(Boolean);
       if (
         allowlist.length === 0 ||
-        (!allowlist.includes(parsedUrl.hostname.toLowerCase()) &&
-          !allowlist.includes(parsedUrl.host.toLowerCase()))
+        (!allowlist.includes(hostname) && !allowlist.includes(parsedUrl.host.toLowerCase()))
       ) {
         return null;
       }
@@ -155,7 +169,7 @@ export class AiAuthorAssistService {
             { role: 'user', content: input.input },
           ],
         }),
-        signal: AbortSignal.timeout(6000),
+        signal: AbortSignal.timeout(providerType === 'LOCAL' ? 15000 : 6000),
       });
 
       if (!res.ok) return null;

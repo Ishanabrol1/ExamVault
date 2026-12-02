@@ -2854,6 +2854,7 @@ export declare const CreateAiGenerationBatchSchema: z.ZodObject<{
     count: z.ZodDefault<z.ZodNumber>;
     providerId: z.ZodOptional<z.ZodString>;
     reviewProviderId: z.ZodOptional<z.ZodString>;
+    sourceQuestionId: z.ZodOptional<z.ZodString>;
     seedConcept: z.ZodOptional<z.ZodString>;
 }, "strip", z.ZodTypeAny, {
     examId: string;
@@ -2866,6 +2867,7 @@ export declare const CreateAiGenerationBatchSchema: z.ZodObject<{
     topicId?: string | undefined;
     providerId?: string | undefined;
     reviewProviderId?: string | undefined;
+    sourceQuestionId?: string | undefined;
     seedConcept?: string | undefined;
 }, {
     examId: string;
@@ -2878,6 +2880,7 @@ export declare const CreateAiGenerationBatchSchema: z.ZodObject<{
     providerId?: string | undefined;
     targetDifficulty?: number | undefined;
     reviewProviderId?: string | undefined;
+    sourceQuestionId?: string | undefined;
     seedConcept?: string | undefined;
 }>;
 export type CreateAiGenerationBatchInput = z.infer<typeof CreateAiGenerationBatchSchema>;

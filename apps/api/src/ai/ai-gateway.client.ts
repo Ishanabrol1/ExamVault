@@ -43,7 +43,7 @@ export class AiGatewayClient {
         Authorization: `Bearer ${this.getToken()}`,
       },
       body: JSON.stringify(body),
-      signal: AbortSignal.timeout(45000),
+      signal: AbortSignal.timeout(180000),
     });
 
     const json = (await res.json().catch(() => ({}))) as any;

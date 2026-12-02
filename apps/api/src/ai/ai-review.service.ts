@@ -103,7 +103,10 @@ export class AiReviewService {
     );
     if (!policy) throw new BadRequestException('No active approval policy found');
 
-    const providerId = options?.overrideProviderId || policy.aiProviderId;
+    const providerId =
+      options?.overrideProviderId ||
+      policy.aiProviderId ||
+      (await this.governance.resolveDefaultProviderId(version.authorId));
     if (!providerId) {
       throw new BadRequestException('NO_AI_PROVIDER: Policy has no aiProviderId configured');
     }
@@ -155,7 +158,11 @@ export class AiReviewService {
     };
 
     const minRuns = version.question.isAiGenerated ? 2 : 1;
-    const runCount = Math.max(minRuns, policy.aiRunCount || 3);
+    const configuredRuns =
+      runtimeConfig.providerType === 'LOCAL' && process.env.AI_LOCAL_RUN_COUNT
+        ? Number(process.env.AI_LOCAL_RUN_COUNT)
+        : policy.aiRunCount || 3;
+    const runCount = Math.max(minRuns, Number.isFinite(configuredRuns) ? configuredRuns : 3);
     const solveRuns: Array<{
       answer: unknown;
       confidence: number;
@@ -437,6 +444,171 @@ export class AiReviewService {
 
   async getDecryptedReportForModerator(versionId: string) {
     return this.decryptReport(versionId);
+  }
+
+  /**
+   * Lists submitted/active question versions (metadata only — H5: never stem/options/answer)
+   * so ADMIN/MODERATOR can generate related questions or run local AI review.
+   */
+  async listSubmittedQuestionMetadata(filters?: {
+    subjectId?: string;
+    topicId?: string;
+    onlyWithoutAiReport?: boolean;
+    limit?: number;
+  }) {
+    const limit = Math.min(Math.max(filters?.limit ?? 50, 1), 100);
+    const versions = await this.prisma.questionVersion.findMany({
+      where: {
+        status: {
+          in: ['SUBMITTED', 'SCREENING', 'READY_FOR_REVIEW', 'UNDER_REVIEW', 'MODERATION', 'APPROVED'],
+        },
+        question: {
+          isAiGenerated: false,
+          ...(filters?.subjectId ? { subjectId: filters.subjectId } : {}),
+          ...(filters?.topicId ? { topicId: filters.topicId } : {}),
+        },
+      },
+      orderBy: { createdAt: 'desc' },
+      take: filters?.onlyWithoutAiReport ? limit * 3 : limit,
+      select: {
+        id: true,
+        versionNo: true,
+        status: true,
+        aiReviewStatus: true,
+        createdAt: true,
+        question: {
+          select: {
+            id: true,
+            humanId: true,
+            type: true,
+            cognitiveLevel: true,
+            subjectId: true,
+            topicId: true,
+            subject: { select: { id: true, name: true, code: true } },
+            topic: { select: { id: true, name: true } },
+          },
+        },
+      },
+    });
+
+    const reports = await this.prisma.aiReviewReport.findMany({
+      where: { questionVersionId: { in: versions.map((v) => v.id) } },
+      select: {
+        questionVersionId: true,
+        modelId: true,
+        hasHighFlag: true,
+        hasMediumFlag: true,
+        keyMismatch: true,
+        status: true,
+      },
+    });
+    const reportMap = new Map(reports.map((r) => [r.questionVersionId, r]));
+
+    const filtered = filters?.onlyWithoutAiReport
+      ? versions.filter((v) => !reportMap.has(v.id)).slice(0, limit)
+      : versions.slice(0, limit);
+
+    return filtered.map((v) => {
+      const rep = reportMap.get(v.id);
+      return {
+        versionId: v.id,
+        questionId: v.question.id,
+        humanId: v.question.humanId,
+        versionNo: v.versionNo,
+        type: v.question.type,
+        cognitiveLevel: v.question.cognitiveLevel,
+        status: v.status,
+        aiReviewStatus: v.aiReviewStatus,
+        hasAiReport: Boolean(rep),
+        aiReportSummary: rep
+          ? {
+              modelId: rep.modelId,
+              hasHighFlag: rep.hasHighFlag,
+              hasMediumFlag: rep.hasMediumFlag,
+              keyMismatch: rep.keyMismatch,
+              status: rep.status,
+            }
+          : null,
+        subjectId: v.question.subjectId,
+        subjectName: v.question.subject.name,
+        subjectCode: v.question.subject.code,
+        topicId: v.question.topicId,
+        topicName: v.question.topic?.name ?? null,
+      };
+    });
+  }
+
+  /**
+   * Runs local AI review on already-submitted questions lacking an AI report.
+   * Returns counts and opaque flag statuses only (H5).
+   */
+  async reviewPendingSubmittedQuestions(limit = 5, actorId?: string) {
+    const safeLimit = Math.min(Math.max(limit, 1), 10);
+    const providerId = actorId
+      ? await this.governance.resolveDefaultProviderId(actorId)
+      : undefined;
+
+    const versions = await this.prisma.questionVersion.findMany({
+      where: {
+        status: { in: ['SUBMITTED', 'SCREENING', 'READY_FOR_REVIEW', 'UNDER_REVIEW', 'MODERATION'] },
+        question: { isAiGenerated: false },
+      },
+      orderBy: { createdAt: 'desc' },
+      take: safeLimit * 4,
+      select: {
+        id: true,
+        question: { select: { humanId: true } },
+      },
+    });
+
+    const existingReports = await this.prisma.aiReviewReport.findMany({
+      where: { questionVersionId: { in: versions.map((v) => v.id) } },
+      select: { questionVersionId: true },
+    });
+    const reviewedIds = new Set(existingReports.map((r) => r.questionVersionId));
+    const candidates = versions.filter((v) => !reviewedIds.has(v.id)).slice(0, safeLimit);
+
+    let succeeded = 0;
+    let failed = 0;
+    const results: Array<{
+      versionId: string;
+      humanId: string;
+      status: 'COMPLETED' | 'FAILED';
+      hasHighFlag?: boolean;
+      hasMediumFlag?: boolean;
+      keyMismatch?: boolean;
+      errorCode?: string;
+    }> = [];
+
+    for (const c of candidates) {
+      try {
+        const saved = await this.runAiReview(c.id, providerId ? { overrideProviderId: providerId } : undefined);
+        succeeded++;
+        results.push({
+          versionId: c.id,
+          humanId: c.question.humanId,
+          status: 'COMPLETED',
+          hasHighFlag: saved.hasHighFlag,
+          hasMediumFlag: saved.hasMediumFlag,
+          keyMismatch: saved.keyMismatch,
+        });
+      } catch (err: any) {
+        failed++;
+        results.push({
+          versionId: c.id,
+          humanId: c.question.humanId,
+          status: 'FAILED',
+          errorCode: err?.code || 'AI_REVIEW_ERROR',
+        });
+      }
+    }
+
+    return {
+      processed: candidates.length,
+      succeeded,
+      failed,
+      results,
+    };
   }
 
   private async decryptReport(versionId: string) {

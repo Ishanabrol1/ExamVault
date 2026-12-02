@@ -35,7 +35,7 @@ export const ProviderRuntimeConfigSchema = z.object({
   modelId: z.string().min(1).max(128),
   modelVersion: z.string().min(1).max(128),
   apiKeyRef: z.string().min(1).max(128).optional(),
-  timeoutMs: z.number().int().min(500).max(120000).default(30000),
+  timeoutMs: z.number().int().min(500).max(300000).default(60000),
   maxTokens: z.number().int().min(64).max(8192).default(1500),
   temperature: z.number().min(0).max(1).default(0.1),
 });

@@ -195,11 +195,13 @@ if (!process.env.VERCEL) {
   bootstrapServer()
     .then((server) => {
       const port = Number(process.env.PORT || process.env.API_PORT || 3001);
-      server.listen(port, '0.0.0.0', () => {
+      const httpServer = server.listen(port, '0.0.0.0', () => {
         console.log(`ExamVault API running on port ${port}`);
         console.log(`Swagger docs: http://localhost:${port}/api/docs`);
       });
-      (server as any).on?.('error', (err: any) => {
+      httpServer.requestTimeout = 600000;
+      httpServer.headersTimeout = 605000;
+      httpServer.on?.('error', (err: any) => {
         console.error('Server listen error:', err?.message);
       });
     })

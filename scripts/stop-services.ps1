@@ -1,9 +1,9 @@
-# Stop all ExamVault processes and free ports 3001, 5173, 8000
+# Stop all ExamVault processes and free ports 3001, 5173, 8000, 8002
 param(
     [switch]$Quiet
 )
 
-$targetPorts = @(3001, 5173, 8000)
+$targetPorts = @(3001, 5173, 8000, 8002)
 $stoppedCount = 0
 
 if (-not $Quiet) {

@@ -5,6 +5,7 @@ import {
   Get,
   Param,
   Post,
+  Query,
   Req,
 } from '@nestjs/common';
 import { ApiOperation, ApiTags } from '@nestjs/swagger';
@@ -45,7 +46,13 @@ export class AiController {
       this.gateway.health(),
       this.governance.getKillSwitchStatus(),
     ]);
-    return { success: true, data: { gateway: gw, killSwitches } };
+    const localOllama = {
+      enabled: (process.env.AI_LOCAL_ENABLED || 'true').toLowerCase() !== 'false',
+      baseUrl: process.env.AI_LOCAL_BASE_URL || 'http://localhost:11434',
+      modelId: process.env.AI_LOCAL_MODEL_ID || 'qwen2.5:3b',
+      modelVersion: process.env.AI_LOCAL_MODEL_VERSION || '2026-12-01',
+    };
+    return { success: true, data: { gateway: gw, killSwitches, localOllama } };
   }
 
   @Post('kill-switch')
@@ -54,8 +61,7 @@ export class AiController {
   async toggleKillSwitch(@Body() body: any, @Req() req: Request) {
     const parsed = ToggleKillSwitchSchema.safeParse(body);
     if (!parsed.success) throw new BadRequestException(parsed.error.issues);
-    const user = (req as any).user;
-    const data = await this.governance.toggleKillSwitch(parsed.data, user.id);
+    const data = await this.governance.toggleKillSwitch(parsed.data, req.userId!);
     return { success: true, data };
   }
 
@@ -73,8 +79,7 @@ export class AiController {
   async createProvider(@Body() body: any, @Req() req: Request) {
     const parsed = CreateAiProviderSchema.safeParse(body);
     if (!parsed.success) throw new BadRequestException(parsed.error.issues);
-    const user = (req as any).user;
-    const data = await this.governance.createProvider(parsed.data, user.id);
+    const data = await this.governance.createProvider(parsed.data, req.userId!);
     return { success: true, data };
   }
 
@@ -82,9 +87,8 @@ export class AiController {
   @Roles('ADMIN')
   @ApiOperation({ summary: 'Test the default/.env AI provider using a SYNTHETIC question only' })
   async testDefaultConnection(@Req() req: Request) {
-    const user = (req as any).user;
-    const providerId = await this.governance.resolveDefaultProviderId(user.id);
-    const data = await this.governance.testConnection(providerId, user.id);
+    const providerId = await this.governance.resolveDefaultProviderId(req.userId!);
+    const data = await this.governance.testConnection(providerId, req.userId!);
     return { success: true, data };
   }
 
@@ -92,8 +96,7 @@ export class AiController {
   @Roles('ADMIN')
   @ApiOperation({ summary: 'Test AI provider connection using a SYNTHETIC question only' })
   async testConnection(@Param('id') id: string, @Req() req: Request) {
-    const user = (req as any).user;
-    const data = await this.governance.testConnection(id, user.id);
+    const data = await this.governance.testConnection(id, req.userId!);
     return { success: true, data };
   }
 
@@ -103,8 +106,7 @@ export class AiController {
   async proposeAttestation(@Body() body: any, @Req() req: Request) {
     const parsed = AttestAiProviderSchema.safeParse(body);
     if (!parsed.success) throw new BadRequestException(parsed.error.issues);
-    const user = (req as any).user;
-    const data = await this.governance.proposeAttestation(parsed.data, user.id);
+    const data = await this.governance.proposeAttestation(parsed.data, req.userId!);
     return { success: true, data };
   }
 
@@ -119,8 +121,7 @@ export class AiController {
     if (!totpToken || !/^\d{6}$/.test(totpToken)) {
       throw new BadRequestException('Valid 6-digit totpToken is required');
     }
-    const user = (req as any).user;
-    const data = await this.governance.cosignAttestation(id, totpToken, user.id);
+    const data = await this.governance.cosignAttestation(id, totpToken, req.userId!);
     return { success: true, data };
   }
 
@@ -130,8 +131,7 @@ export class AiController {
   async proposeAutonomyAck(@Body() body: any, @Req() req: Request) {
     const parsed = AutonomyAckSchema.safeParse(body);
     if (!parsed.success) throw new BadRequestException(parsed.error.issues);
-    const user = (req as any).user;
-    const data = await this.governance.proposeAutonomyAcknowledgement(parsed.data, user.id);
+    const data = await this.governance.proposeAutonomyAcknowledgement(parsed.data, req.userId!);
     return { success: true, data };
   }
 
@@ -146,8 +146,7 @@ export class AiController {
     if (!totpToken || !/^\d{6}$/.test(totpToken)) {
       throw new BadRequestException('Valid 6-digit totpToken is required');
     }
-    const user = (req as any).user;
-    const data = await this.governance.cosignAutonomyAcknowledgement(id, totpToken, user.id);
+    const data = await this.governance.cosignAutonomyAcknowledgement(id, totpToken, req.userId!);
     return { success: true, data };
   }
 
@@ -175,8 +174,7 @@ export class AiController {
   async createBatch(@Body() body: any, @Req() req: Request) {
     const parsed = CreateAiGenerationBatchSchema.safeParse(body);
     if (!parsed.success) throw new BadRequestException(parsed.error.issues);
-    const user = (req as any).user;
-    const data = await this.generation.createAndRunBatch(parsed.data, user.id);
+    const data = await this.generation.createAndRunBatch(parsed.data, req.userId!);
     return { success: true, data };
   }
 
@@ -188,12 +186,61 @@ export class AiController {
     return { success: true, data };
   }
 
+  @Get('submitted-questions')
+  @Roles('ADMIN', 'MODERATOR')
+  @ApiOperation({
+    summary: 'List submitted human-authored question metadata ONLY (no stem/options/answer — H5)',
+  })
+  async listSubmittedQuestions(
+    @Query('subjectId') subjectId?: string,
+    @Query('topicId') topicId?: string,
+    @Query('onlyWithoutAiReport') onlyWithoutAiReport?: string,
+    @Query('limit') limit?: string,
+  ) {
+    const data = await this.aiReview.listSubmittedQuestionMetadata({
+      subjectId: subjectId || undefined,
+      topicId: topicId || undefined,
+      onlyWithoutAiReport: onlyWithoutAiReport === 'true',
+      limit: limit ? Number(limit) : undefined,
+    });
+    return { success: true, data };
+  }
+
+  @Post('review/:versionId')
+  @Roles('ADMIN', 'MODERATOR')
+  @ApiOperation({ summary: 'Run local Ollama AI review on a submitted question version (status/flags only)' })
+  async reviewQuestionVersion(@Param('versionId') versionId: string, @Req() req: Request) {
+    const providerId = await this.governance.resolveDefaultProviderId(req.userId!);
+    const saved = await this.aiReview.runAiReview(versionId, { overrideProviderId: providerId });
+    return {
+      success: true,
+      data: {
+        questionVersionId: saved.questionVersionId,
+        modelId: saved.modelId,
+        modelVersion: saved.modelVersion,
+        hasHighFlag: saved.hasHighFlag,
+        hasMediumFlag: saved.hasMediumFlag,
+        keyMismatch: saved.keyMismatch,
+        unstableAnswers: saved.unstableAnswers,
+        spreadExceeded: saved.spreadExceeded,
+        status: saved.status,
+      },
+    };
+  }
+
+  @Post('review-submitted')
+  @Roles('ADMIN', 'MODERATOR')
+  @ApiOperation({ summary: 'Run local Ollama AI review on pending already-submitted questions (counts/statuses only)' })
+  async reviewPendingSubmitted(@Body() body: { limit?: number }, @Req() req: Request) {
+    const data = await this.aiReview.reviewPendingSubmittedQuestions(body?.limit ?? 5, req.userId!);
+    return { success: true, data };
+  }
+
   @Get('reports/:versionId/reviewer')
   @Roles('REVIEWER')
   @ApiOperation({ summary: 'Get AI report for reviewer (enforces AFTER_BLIND_ANSWER / HIDDEN on server)' })
   async getReportForReviewer(@Param('versionId') versionId: string, @Req() req: Request) {
-    const user = (req as any).user;
-    const data = await this.aiReview.getDecryptedReportForReviewer(versionId, user.id);
+    const data = await this.aiReview.getDecryptedReportForReviewer(versionId, req.userId!);
     return { success: true, data };
   }
 

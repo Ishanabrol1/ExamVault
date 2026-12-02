@@ -923,6 +923,7 @@ export const CreateAiGenerationBatchSchema = z.object({
   count: z.number().int().min(1).max(10).default(2),
   providerId: z.string().uuid().optional(),
   reviewProviderId: z.string().uuid().optional(),
+  sourceQuestionId: z.string().uuid().optional(),
   seedConcept: z.string().max(1000).optional(),
 });
 export type CreateAiGenerationBatchInput = z.infer<typeof CreateAiGenerationBatchSchema>;

@@ -10,6 +10,7 @@ export const AdminAiPage: React.FC = () => {
 
   const [health, setHealth] = useState<any>(null);
   const [batches, setBatches] = useState<any[]>([]);
+  const [submittedQuestions, setSubmittedQuestions] = useState<any[]>([]);
   const [exams, setExams] = useState<any[]>([]);
   const [subjects, setSubjects] = useState<any[]>([]);
   const [topics, setTopics] = useState<any[]>([]);
@@ -17,11 +18,13 @@ export const AdminAiPage: React.FC = () => {
   // Simple AI Workflow Controls
   const [useAiReviewer, setUseAiReviewer] = useState(false);
   const [requireHumanAfterAi, setRequireHumanAfterAi] = useState(true);
+  const [reviewingSubmitted, setReviewingSubmitted] = useState(false);
 
   // Simple Generate Similar Questions
   const [bExamId, setBExamId] = useState('');
   const [bSubjectId, setBSubjectId] = useState('');
   const [bTopicId, setBTopicId] = useState('');
+  const [bSourceQuestionId, setBSourceQuestionId] = useState('');
   const [bType, setBType] = useState<'MCQ_SINGLE' | 'MCQ_MULTI' | 'INTEGER'>('MCQ_SINGLE');
   const [bCount, setBCount] = useState(2);
   const [bSeedConcept, setBSeedConcept] = useState('');
@@ -34,14 +37,16 @@ export const AdminAiPage: React.FC = () => {
     setLoading(true);
     setError(null);
     try {
-      const [h, b, ex, pol] = await Promise.all([
+      const [h, b, ex, pol, subQ] = await Promise.all([
         apiRequest<any>('/ai/health').catch(() => ({ data: null })),
         apiRequest<any>('/ai/batches').catch(() => ({ data: [] })),
         apiRequest<any>('/syllabus/exams').catch(() => ({ data: [] })),
         apiRequest<any>('/policies').catch(() => ({ data: [] })),
+        apiRequest<any>('/ai/submitted-questions?limit=50').catch(() => ({ data: [] })),
       ]);
       setHealth(h.data);
       setBatches(b.data || []);
+      setSubmittedQuestions(subQ.data || []);
       const examList = ex.data || ex || [];
       setExams(examList);
 
@@ -115,6 +120,7 @@ export const AdminAiPage: React.FC = () => {
           examId: bExamId,
           subjectId: bSubjectId,
           topicId: bTopicId || undefined,
+          sourceQuestionId: bSourceQuestionId || undefined,
           questionType: bType,
           targetDifficulty: 50,
           cognitiveLevel: 'APPLY',
@@ -124,12 +130,34 @@ export const AdminAiPage: React.FC = () => {
         }),
       });
       setBSeedConcept('');
+      setBSourceQuestionId('');
       setSuccessMsg(
-        `Generated ${res.data.generatedCount} question(s): ${res.data.approvedCount} approved, ${res.data.flaggedCount} in review/moderation, ${res.data.rejectedCount} rejected.`,
+        `Generated ${res.data.generatedCount} question(s) via Local Ollama: ${res.data.approvedCount} approved, ${res.data.flaggedCount} in review/moderation, ${res.data.rejectedCount} rejected.`,
       );
       await loadAll();
     } catch (err: any) {
       setError(err.message);
+    }
+  };
+
+  const handleReviewSubmittedNow = async () => {
+    setError(null);
+    setSuccessMsg(null);
+    setReviewingSubmitted(true);
+    try {
+      const res = await apiRequest<any>('/ai/review-submitted', {
+        method: 'POST',
+        body: JSON.stringify({ limit: 2 }),
+      });
+      const d = res.data;
+      setSuccessMsg(
+        `Local Ollama reviewed ${d.processed} submitted question(s): ${d.succeeded} completed, ${d.failed} failed.`,
+      );
+      await loadAll();
+    } catch (err: any) {
+      setError(err.message);
+    } finally {
+      setReviewingSubmitted(false);
     }
   };
 
@@ -182,10 +210,13 @@ export const AdminAiPage: React.FC = () => {
             AI Controls
           </span>
           <h1 className="text-2xl font-bold text-slate-900">
-            AI Reviewer & Question Generation
+            AI Reviewer & Question Generation (Local Ollama)
           </h1>
           <p className="text-sm text-slate-500 mt-1">
-            Configured via <code>.env</code>. Simple controls for AI review, human review after AI, and generating similar questions.
+            All AI review and question generation run locally via Ollama (
+            <code>{health?.localOllama?.modelId || 'qwen2.5:3b'}</code> @{' '}
+            <code>{health?.localOllama?.baseUrl || 'http://localhost:11434'}</code>
+            ) — questions never leave your system.
           </p>
         </div>
         <div className="flex items-center gap-2 shrink-0">
@@ -328,6 +359,30 @@ export const AdminAiPage: React.FC = () => {
           >
             Save Review Settings
           </button>
+
+          <div className="pt-4 border-t border-slate-200 space-y-2">
+            <div className="flex items-center justify-between text-xs">
+              <span className="font-semibold text-slate-800">
+                Review Already-Submitted Questions
+              </span>
+              <span className="text-slate-500">
+                {submittedQuestions.filter((q) => !q.hasAiReport).length} pending AI review
+              </span>
+            </div>
+            <p className="text-xs text-slate-500">
+              Run local Ollama blind-solve and quality checks on up to 2 already-submitted questions that do not have an AI report yet.
+            </p>
+            <button
+              type="button"
+              onClick={handleReviewSubmittedNow}
+              disabled={reviewingSubmitted}
+              className="w-full py-2 text-xs font-semibold rounded-lg border border-slate-300 bg-slate-50 text-slate-900 hover:bg-slate-100 disabled:opacity-50"
+            >
+              {reviewingSubmitted
+                ? 'Running Local Ollama Review...'
+                : 'Run Local Ollama Review on Submitted Questions'}
+            </button>
+          </div>
         </form>
 
         {/* Card 2: Simple Generate Similar Questions */}
@@ -336,9 +391,11 @@ export const AdminAiPage: React.FC = () => {
           className="bg-white rounded-xl border border-slate-200 p-6 space-y-4"
         >
           <div>
-            <h2 className="font-bold text-base text-slate-900">Generate Similar Questions</h2>
+            <h2 className="font-bold text-base text-slate-900">
+              Generate Questions Related to Submitted Questions
+            </h2>
             <p className="text-xs text-slate-500 mt-0.5">
-              Pick a subject and concept to generate original exam questions using the AI configured in <code>.env</code>.
+              Pick a submitted question (or auto-pick from the subject) to generate original related questions locally via Ollama.
             </p>
           </div>
 
@@ -382,6 +439,7 @@ export const AdminAiPage: React.FC = () => {
                   const foundSubj = subjects.find((s) => s.id === e.target.value);
                   setTopics(foundSubj?.topics || []);
                   setBTopicId('');
+                  setBSourceQuestionId('');
                 }}
                 className={inputClass}
               >
@@ -411,6 +469,30 @@ export const AdminAiPage: React.FC = () => {
                   {t.name}
                 </option>
               ))}
+            </select>
+          </div>
+
+          <div>
+            <label className={labelClass}>
+              Related Submitted Question (Optional — Auto-picks Submitted Question if Blank)
+            </label>
+            <select
+              value={bSourceQuestionId}
+              onChange={(e) => setBSourceQuestionId(e.target.value)}
+              className={inputClass}
+            >
+              <option value="">Auto-pick random submitted question from subject/topic</option>
+              {submittedQuestions
+                .filter(
+                  (q) =>
+                    (!bSubjectId || q.subjectId === bSubjectId) &&
+                    (!bTopicId || q.topicId === bTopicId),
+                )
+                .map((q) => (
+                  <option key={q.versionId} value={q.questionId}>
+                    {q.humanId} — {q.topicName || q.subjectName} • {q.type} ({q.status})
+                  </option>
+                ))}
             </select>
           </div>
 

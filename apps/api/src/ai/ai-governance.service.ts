@@ -286,16 +286,64 @@ export class AiGovernanceService {
       }
     }
 
+    const timeoutMs =
+      provider.providerType === 'LOCAL'
+        ? Number(process.env.AI_LOCAL_TIMEOUT_MS || '120000')
+        : undefined;
+
     return {
       providerType: provider.providerType as 'MOCK' | 'LOCAL' | 'HOSTED',
       baseUrl: provider.baseUrl ?? undefined,
       modelId: overrideModelId || provider.modelId,
       modelVersion: provider.modelVersion,
       apiKeyRef: provider.apiKeyRef ?? undefined,
+      ...(timeoutMs ? { timeoutMs } : {}),
     };
   }
 
+  private getLocalEnvConfig() {
+    const enabled = (process.env.AI_LOCAL_ENABLED || 'true').toLowerCase() !== 'false';
+    const baseUrl = process.env.AI_LOCAL_BASE_URL?.trim();
+    const modelId = process.env.AI_LOCAL_MODEL_ID?.trim();
+    const modelVersion = (process.env.AI_LOCAL_MODEL_VERSION || '2026-12-01').trim();
+    if (!enabled || !baseUrl || !modelId) return null;
+    this.assertPinnedModel(modelId, modelVersion);
+    return { baseUrl, modelId, modelVersion };
+  }
+
   async resolveDefaultProviderId(adminId: string): Promise<string> {
+    const localEnv = this.getLocalEnvConfig();
+    if (localEnv) {
+      const matchingLocal = await this.prisma.aiProviderConfig.findFirst({
+        where: {
+          isEnabled: true,
+          providerType: 'LOCAL',
+          baseUrl: localEnv.baseUrl,
+          modelId: localEnv.modelId,
+        },
+        orderBy: { createdAt: 'desc' },
+      });
+      if (matchingLocal) return matchingLocal.id;
+
+      const anyLocal = await this.prisma.aiProviderConfig.findFirst({
+        where: { isEnabled: true, providerType: 'LOCAL' },
+        orderBy: { createdAt: 'desc' },
+      });
+      if (anyLocal) return anyLocal.id;
+
+      const createdLocal = await this.prisma.aiProviderConfig.create({
+        data: {
+          name: `Local Ollama (${localEnv.modelId})`,
+          providerType: 'LOCAL',
+          baseUrl: localEnv.baseUrl,
+          modelId: localEnv.modelId,
+          modelVersion: localEnv.modelVersion,
+          createdById: adminId,
+        },
+      });
+      return createdLocal.id;
+    }
+
     const existing = await this.prisma.aiProviderConfig.findFirst({
       where: { isEnabled: true },
       orderBy: { createdAt: 'desc' },
@@ -342,6 +390,9 @@ export class AiGovernanceService {
       modelId: provider.modelId,
       modelVersion: provider.modelVersion,
       apiKeyRef: provider.apiKeyRef ?? undefined,
+      ...(provider.providerType === 'LOCAL'
+        ? { timeoutMs: Number(process.env.AI_LOCAL_TIMEOUT_MS || '120000') }
+        : {}),
     };
 
     const result = await this.gateway.testConnection(runtime);

@@ -40,8 +40,10 @@ export class AiGenerationService {
       ? await this.prisma.topic.findUnique({ where: { id: input.topicId } })
       : null;
 
-    // Pick 1 random submitted/approved human-authored question as a compact seed (keeps context window small)
-    const pickedSeed = await this.pickRandomSeedQuestion(input.subjectId, input.topicId);
+    // Pick explicit submitted source question if provided, otherwise 1 random submitted/approved human-authored question
+    const pickedSeed = input.sourceQuestionId
+      ? await this.pickSeedQuestionById(input.sourceQuestionId)
+      : await this.pickRandomSeedQuestion(input.subjectId, input.topicId);
     const effectiveTopicId = input.topicId || pickedSeed?.topicId || null;
     const effectiveTopicName = topic?.name || pickedSeed?.topicName;
     const effectiveSeedConcept = [input.seedConcept?.trim(), pickedSeed?.compactSeed]
@@ -189,13 +191,15 @@ export class AiGenerationService {
           },
         });
 
-        // Exclusion group for batch-generated questions sharing a seed concept
-        if (input.seedConcept) {
+        // Exclusion group for batch-generated questions sharing a seed concept or source question
+        if (input.seedConcept || input.sourceQuestionId) {
           await this.prisma.questionExclusionGroup.create({
             data: {
               questionVersionId: qv.id,
-              groupId: `AI-BATCH-${batch.id}`,
-              source: 'AI_BATCH_SEED',
+              groupId: input.sourceQuestionId
+                ? `AI-SRC-${input.sourceQuestionId}`
+                : `AI-BATCH-${batch.id}`,
+              source: input.sourceQuestionId ? 'AI_SIMILAR_TO_SUBMITTED' : 'AI_BATCH_SEED',
             },
           });
         }
@@ -265,6 +269,40 @@ export class AiGenerationService {
     }
   }
 
+  private async pickSeedQuestionById(
+    questionId: string,
+  ): Promise<{ topicId: string | null; topicName?: string; compactSeed: string } | null> {
+    const q = await this.prisma.question.findFirst({
+      where: {
+        id: questionId,
+        versions: {
+          some: {
+            status: {
+              in: ['SUBMITTED', 'SCREENING', 'READY_FOR_REVIEW', 'UNDER_REVIEW', 'MODERATION', 'APPROVED'],
+            },
+          },
+        },
+      },
+      include: {
+        topic: { select: { name: true } },
+        versions: {
+          where: {
+            status: {
+              in: ['SUBMITTED', 'SCREENING', 'READY_FOR_REVIEW', 'UNDER_REVIEW', 'MODERATION', 'APPROVED'],
+            },
+          },
+          orderBy: { versionNo: 'desc' },
+          take: 1,
+        },
+      },
+    });
+
+    if (!q) {
+      throw new BadRequestException('Selected submitted question was not found or is still in DRAFT');
+    }
+    return this.loadCompactSeedFromQuestion(q);
+  }
+
   /**
    * Picks 1 random human-authored submitted/approved question from the subject (and optional topic)
    * to keep the prompt context window small while anchoring generated questions to real examiner topics.
@@ -281,7 +319,7 @@ export class AiGenerationService {
         versions: {
           some: {
             status: {
-              in: ['SUBMITTED', 'READY_FOR_REVIEW', 'UNDER_REVIEW', 'MODERATION', 'APPROVED'],
+              in: ['SUBMITTED', 'SCREENING', 'READY_FOR_REVIEW', 'UNDER_REVIEW', 'MODERATION', 'APPROVED'],
             },
           },
         },
@@ -292,7 +330,7 @@ export class AiGenerationService {
         versions: {
           where: {
             status: {
-              in: ['SUBMITTED', 'READY_FOR_REVIEW', 'UNDER_REVIEW', 'MODERATION', 'APPROVED'],
+              in: ['SUBMITTED', 'SCREENING', 'READY_FOR_REVIEW', 'UNDER_REVIEW', 'MODERATION', 'APPROVED'],
             },
           },
           orderBy: { versionNo: 'desc' },
@@ -302,9 +340,14 @@ export class AiGenerationService {
     });
 
     if (candidates.length === 0) return null;
-
     const chosen = candidates[crypto.randomInt(0, candidates.length)];
-    const ver = chosen.versions[0];
+    return this.loadCompactSeedFromQuestion(chosen);
+  }
+
+  private async loadCompactSeedFromQuestion(
+    chosen: any,
+  ): Promise<{ topicId: string | null; topicName?: string; compactSeed: string } | null> {
+    const ver = chosen.versions?.[0];
     if (!ver) return null;
 
     try {

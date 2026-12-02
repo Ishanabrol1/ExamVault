@@ -16,6 +16,7 @@ import { CryptoService } from '../crypto/crypto.service';
 import { AuditService } from '../audit/audit.service';
 import { PoliciesService } from '../policies/policies.service';
 import { ReviewService } from '../review/review.service';
+import { AiAutonomyService } from '../ai/ai-autonomy.service';
 import {
   DuplicateDispositionInput,
   DraftCheckRequest,
@@ -36,6 +37,8 @@ export class OriginalityService implements OnModuleInit {
     private config: ConfigService,
     @Inject(forwardRef(() => ReviewService))
     private reviewService: ReviewService,
+    @Inject(forwardRef(() => AiAutonomyService))
+    private aiAutonomy: AiAutonomyService,
   ) {
     this.serviceUrl = this.config.get<string>('ORIGINALITY_SERVICE_URL', 'http://localhost:8000');
     this.serviceToken = this.config.get<string>(
@@ -410,7 +413,7 @@ export class OriginalityService implements OnModuleInit {
     const version = await this.prisma.questionVersion.findUniqueOrThrow({
       where: { id: versionId },
       include: {
-        question: true,
+        question: { include: { subject: true } },
       },
     });
 
@@ -435,12 +438,13 @@ export class OriginalityService implements OnModuleInit {
       });
     }
 
-    // Get active approval policy to get thresholds
+    // Get active approval policy to get thresholds & AI routing mode
     const policy = await this.policies.getActivePolicy(
       version.question.subjectId,
-      undefined,
+      version.question.subject?.examId,
       version.question.type,
     );
+    const useAiRouting = Boolean(policy?.aiReviewMode && policy.aiReviewMode !== 'HUMAN_ONLY');
 
     const exactThreshold = policy?.exactMatchThreshold ?? 1.0;
     const highThreshold = policy?.highSimilarityThreshold ?? 0.85;
@@ -593,15 +597,26 @@ export class OriginalityService implements OnModuleInit {
         targetStatus = 'READY_FOR_REVIEW';
       }
 
+      const persistedStatus =
+        targetStatus === 'READY_FOR_REVIEW' && useAiRouting ? 'SCREENING' : targetStatus;
+
       await tx.questionVersion.update({
         where: { id: versionId },
         data: {
-          status: targetStatus as any,
+          status: persistedStatus as any,
           policyVersion: policy?.version ?? 1,
         },
       });
 
-      return { report, targetStatus, isBlockingMatch: targetStatus !== 'READY_FOR_REVIEW', isBlocked, riskLevel, highestScore };
+      return {
+        report,
+        targetStatus,
+        persistedStatus,
+        isBlockingMatch: targetStatus !== 'READY_FOR_REVIEW',
+        isBlocked,
+        riskLevel,
+        highestScore,
+      };
     });
 
     // Audit screening result (IDs and scores ONLY, NO question text!)
@@ -662,12 +677,20 @@ export class OriginalityService implements OnModuleInit {
       this.logger.warn(`Failed adding screened version ${version.id} to copy index: ${e.message}`);
     }
 
-    // Automatically assign reviewers if question successfully passed screening to READY_FOR_REVIEW
+    // Route through AI review (Local Ollama) if AI mode is active, otherwise assign human reviewers directly
     if (savedReport.targetStatus === 'READY_FOR_REVIEW') {
-      try {
-        await this.reviewService.assignReviewers(versionId);
-      } catch (err: any) {
-        this.logger.error(`Automatic reviewer assignment failed for ${versionId}: ${err.message}`);
+      if (useAiRouting) {
+        try {
+          await this.aiAutonomy.routeQuestionVersion(versionId);
+        } catch (err: any) {
+          this.logger.error(`AI routing failed for ${versionId}: ${err.message}`);
+        }
+      } else {
+        try {
+          await this.reviewService.assignReviewers(versionId);
+        } catch (err: any) {
+          this.logger.error(`Automatic reviewer assignment failed for ${versionId}: ${err.message}`);
+        }
       }
     }
 

@@ -124,4 +124,71 @@ describe('ai-gateway', () => {
 
     expect(res.body.error).toBe('KILL_SWITCH_ACTIVE');
   });
+
+  it('LOCAL Ollama adapter sends json_object format and store:false to loopback server only', async () => {
+    const http = await import('http');
+    let capturedBody: any = null;
+    const server = http.createServer((req, res) => {
+      let raw = '';
+      req.on('data', (c) => (raw += c));
+      req.on('end', () => {
+        capturedBody = JSON.parse(raw);
+        res.writeHead(200, { 'Content-Type': 'application/json' });
+        res.end(
+          JSON.stringify({
+            choices: [
+              {
+                message: {
+                  content: JSON.stringify({
+                    answer: 'A',
+                    confidence: 0.95,
+                    estimatedDifficulty: 40,
+                    estimatedTimeSeconds: 60,
+                    reasoningSummary: 'Local Ollama solved correctly.',
+                  }),
+                },
+              },
+            ],
+            usage: { prompt_tokens: 20, completion_tokens: 15, total_tokens: 35 },
+          }),
+        );
+      });
+    });
+
+    await new Promise<void>((resolve) => server.listen(0, '127.0.0.1', resolve));
+    const port = (server.address() as any).port;
+
+    try {
+      const { app } = createGatewayApp({ token: TOKEN });
+      const res = await request(app)
+        .post('/v1/solve')
+        .set('Authorization', `Bearer ${TOKEN}`)
+        .send({
+          requestId: 'local-ollama-test-1',
+          examScope: 'exam-1',
+          provider: {
+            providerType: 'LOCAL',
+            baseUrl: `http://127.0.0.1:${port}`,
+            modelId: 'qwen2.5:3b',
+            modelVersion: '2026-12-01',
+          },
+          question: {
+            type: 'MCQ_SINGLE',
+            stem: 'What is 2 + 2?',
+            options: [
+              { label: 'A', text: '4' },
+              { label: 'B', text: '5' },
+            ],
+          },
+        })
+        .expect(200);
+
+      expect(res.body.result.answer).toBe('A');
+      expect(capturedBody.model).toBe('qwen2.5:3b');
+      expect(capturedBody.store).toBe(false);
+      expect(capturedBody.response_format).toEqual({ type: 'json_object' });
+    } finally {
+      server.close();
+    }
+  });
 });
